@@ -3,7 +3,15 @@ import zipfile
 
 import pytest
 
-from scripts.inspect_selected_hsi_archive import inventory_zip, verify_integrity
+from scripts.inspect_selected_hsi_archive import inventory_zip, selected_archive, verify_integrity
+
+
+def test_selected_archive_reads_root_hsi_section():
+    config = {"hsi": {"selected_archive_inventory": {
+        "file_id": 398067, "filename": "20210401.zip", "directory_label": "Data/SWIR",
+        "filesize": 1773701391, "md5": "eceb22056ce83599add42305920c1500"
+    }}}
+    assert selected_archive(config)["filename"] == "20210401.zip"
 
 
 def test_archive_integrity_requires_size_and_md5():
