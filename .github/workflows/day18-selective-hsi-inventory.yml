@@ -1,0 +1,38 @@
+name: Day 18 selective HSI archive inventory
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - config/dataset.yaml
+      - scripts/inspect_selected_hsi_archive.py
+      - .github/workflows/day18-selective-hsi-inventory.yml
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-selected-archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - name: Install project dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Test inventory helpers
+        run: python -m pytest -q tests/test_hsi_archive_inventory.py
+      - name: Download, checksum and inventory selected SWIR archive
+        run: python scripts/inspect_selected_hsi_archive.py
+      - name: Upload ZIP inventory only
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraspectra-swir-archive-inventory
+          path: data/hsi_inventory/**
+          if-no-files-found: error
+          retention-days: 30

@@ -34,6 +34,15 @@ experimental_design:
 
 hsi:
   format: "ENVI"
+  selected_archive_inventory:
+    rationale: "Smallest final-date SWIR archive selected for structural reconnaissance; this is not a model dataset."
+    filename: "20210401.zip"
+    directory_label: "Data/SWIR"
+    file_id: 398067
+    filesize: 1773701391
+    md5: "eceb22056ce83599add42305920c1500"
+    date_folder: "20210401"
+    date_to_dpi_mapping_status: "provisional; verify against the experimental timetable"
   binary_extension: ".hyspex"
   header_extension: ".hdr"
   published_hyspex_dark_current_corrected: true
