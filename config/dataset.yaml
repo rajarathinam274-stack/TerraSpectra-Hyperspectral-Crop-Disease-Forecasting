@@ -34,6 +34,15 @@ experimental_design:
 
 hsi:
   format: "ENVI"
+  selected_archive_inventory:
+    rationale: "Single SWIR archive used only to inspect ZIP structure, header/coordinate file availability and candidate ROI registration; this is not a model dataset."
+    filename: "20210311.zip"
+    directory_label: "Data/SWIR"
+    file_id: 398058
+    filesize: 4600920431
+    md5: "7ad4e3b5a9a14704af51191269d2e019"
+    date_folder: "20210311"
+    date_to_dpi_mapping_status: "provisional; verify against the experimental timetable"
   binary_extension: ".hyspex"
   header_extension: ".hdr"
   published_hyspex_dark_current_corrected: true
