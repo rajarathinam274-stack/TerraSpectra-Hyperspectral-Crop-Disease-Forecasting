@@ -5,11 +5,11 @@ This milestone is deliberately limited to **one pinned SWIR ZIP archive**. The a
 ### Selected archive
 
 - Dataset DOI: 10.57745/WVP0FJ
-- Dataverse file ID: 398058
-- File: 20210311.zip
+- Dataverse file ID: 398067
+- File: 20210401.zip
 - Directory label: Data/SWIR
-- Size: 4,600,920,431 bytes (~4.60 GB)
-- MD5: 7ad4e3b5a9a14704af51191269d2e019
+- Size: 1,773,701,391 bytes (~1.77 GB)
+- MD5: eceb22056ce83599add42305920c1500
 - Date-to-DPI mapping: provisional; verify against the experiment timetable
 - Purpose: structural inspection of archive member paths and file types only
 
@@ -24,5 +24,5 @@ Manually start **Day 18 selective HSI archive inventory** from GitHub Actions. I
 
 - This is not HSI header validation, binary validation, ROI registration or spectral extraction.
 - No image data is retained in the artifact.
-- The selected archive is a pre-inoculation date candidate; date-to-DPI remains provisional.
+- The selected archive is a final acquisition date candidate; date-to-DPI remains provisional.
 - The approximate 610.8 GB total for all version-1 hyperspectral ZIP archives makes a selective, staged acquisition strategy necessary. Full dataset download is not planned for a hosted runner.
