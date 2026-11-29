@@ -1,0 +1,28 @@
+## Day 18 — Selective hyperspectral archive inventory
+
+This milestone is deliberately limited to **one pinned SWIR ZIP archive**. The archive is downloaded on a manually triggered GitHub-hosted runner, matched against the current Dataverse dataset-version metadata, checked against its pinned byte size and MD5, and inventoried with Python's ZIP directory reader. The archive is deleted after inventory; no raw cube is stored in the repository or uploaded as a workflow artifact.
+
+### Selected archive
+
+- Dataset DOI: 10.57745/WVP0FJ
+- Dataverse file ID: 398058
+- File: 20210311.zip
+- Directory label: Data/SWIR
+- Size: 4,600,920,431 bytes (~4.60 GB)
+- MD5: 7ad4e3b5a9a14704af51191269d2e019
+- Date-to-DPI mapping: provisional; verify against the experiment timetable
+- Purpose: structural inspection of archive member paths and file types only
+
+### Run
+
+Manually start **Day 18 selective HSI archive inventory** from GitHub Actions. It validates the inventory helper tests, downloads the selected file, verifies size and MD5, reads the ZIP directory, and uploads only:
+
+- zip_inventory.json — paths, sizes, compressed sizes, CRC values and extension counts
+- archive_download_manifest.json — pinned selection and download verification record
+
+### Scientific and storage boundaries
+
+- This is not HSI header validation, binary validation, ROI registration or spectral extraction.
+- No image data is retained in the artifact.
+- The selected archive is a pre-inoculation date candidate; date-to-DPI remains provisional.
+- The approximate 610.8 GB total for all version-1 hyperspectral ZIP archives makes a selective, staged acquisition strategy necessary. Full dataset download is not planned for a hosted runner.
