@@ -44,12 +44,12 @@ def read_source_metadata_csv(path: Path) -> pd.DataFrame:
     if path.name == "Data_description.csv":
         return pd.read_csv(
             path, sep=";", encoding="cp1252", skiprows=2,
-            usecols=range(6), low_memory=False,
+            usecols=range(6), low_memory=False, dtype=str,
         )
     if path.name in {"VNIR_data.csv", "SWIR_data.csv"}:
         frame = pd.read_csv(
             path, sep=";", encoding="cp1252", skiprows=3,
-            low_memory=False, keep_default_na=False,
+            low_memory=False, keep_default_na=False, dtype=str,
         )
         pot_column = frame.columns[0]
         valid_pots = frame[pot_column].astype(str).str.fullmatch(POT_RE)
