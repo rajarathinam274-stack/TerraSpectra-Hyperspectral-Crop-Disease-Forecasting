@@ -22,6 +22,7 @@ def test_long_inventory_summary_and_modality_mismatch(tmp_path):
     long_swir, _ = summarize_table(swir)
     assert summary["records"] == 4
     assert summary["pot_count"] == 1
+    assert long_vnir["pot_id"].tolist() == ["01", "01", "01", "01"]
     assert summary["leaf_count_sum"] == 8
     comparison = compare_modalities(long_vnir, long_swir)
     assert comparison["matched_pot_dpi_side_keys"] == 4
