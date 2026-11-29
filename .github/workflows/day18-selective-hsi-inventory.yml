@@ -2,6 +2,12 @@ name: Day 18 selective HSI archive inventory
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - config/dataset.yaml
+      - scripts/inspect_selected_hsi_archive.py
+      - .github/workflows/day18-selective-hsi-inventory.yml
 
 permissions:
   contents: read
