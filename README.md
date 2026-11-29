@@ -79,7 +79,7 @@ Open the [Day 1 validation notebook](https://colab.research.google.com/github/ra
 
 Days 1–4 provide dataset, HSI and ROI-processing scaffolds; their real-data exit conditions remain open. Days 5–8 add pot-date EDA, grouped baseline/nonlinear classifiers and nested model selection. Day 9 adds a matched-sample VNIR/SWIR/fusion comparison with wavelength-axis validation, shared pot-grouped folds and training-fold-only preprocessing.
 
-The three version-1 annotation CSVs have been acquired and checksum-verified. Their dataset-specific semicolon/CP1252 parsing and count-level audit are being corrected in PR #5 after the first main-branch audit exposed the source layout. ENVI cubes, coordinate registration, Spectralon reference and real Day 5 pot-date spectra remain unverified. Day 9 has eight passing focused synthetic tests, but no real sensor comparison or model metric is claimed.
+The three version-1 annotation CSVs have been acquired and independently checksum-verified. PR #5's dataset-specific parser and pot/DPI/side inventory were merged after CI exposed and fixed leading-zero pot-ID parsing. The source count matrices have 12 VNIR/SWIR count/status disagreements that require image-level reconciliation. ENVI cubes, coordinate registration, Spectralon reference and real Day 5 pot-date spectra remain unverified. No real sensor comparison or model metric is claimed.
 
 ## Logistic-regression baseline (Day 6)
 
@@ -181,3 +181,8 @@ The final handover and evidence-qualified status are documented in [`docs/day15_
 ## Day 16 — Streamlit demo
 
 A guarded Streamlit interface is available in `demo/app.py`. It accepts a trusted fitted joblib bundle and a date-matched pot-level spectra CSV, displays same-date predictions and supports CSV export. Install `demo/requirements.txt` and launch `streamlit run demo/app.py`. See [`docs/day16_streamlit_demo.md`](docs/day16_streamlit_demo.md) for the input contract and security/scientific limitations. The app smoke test is separate from the core test suite; no real-data model artifact or biological results are available yet.
+
+
+## Day 18 — Selective HSI archive inventory
+
+A manually triggered workflow (`.github/workflows/day18-selective-hsi-inventory.yml`) is configured to download and checksum-verify one pinned 4.60 GB SWIR archive, inspect the ZIP member directory without extraction, and upload inventory JSON only. The selected date-to-DPI mapping remains provisional. See `docs/day18_selective_hsi_inventory.md`. This workflow has not yet been executed.
