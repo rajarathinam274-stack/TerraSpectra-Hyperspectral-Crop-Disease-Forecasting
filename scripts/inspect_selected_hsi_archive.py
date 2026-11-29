@@ -23,8 +23,8 @@ def load_config() -> dict:
         return yaml.safe_load(handle)
 
 
-def selected_archive(dataset: dict) -> dict:
-    selection = dataset.get("hsi", {}).get("selected_archive_inventory")
+def selected_archive(config: dict) -> dict:
+    selection = config.get("hsi", {}).get("selected_archive_inventory")
     if not selection:
         raise ValueError("No hsi.selected_archive_inventory configured")
     required = {"file_id", "filename", "directory_label", "filesize", "md5"}
@@ -112,8 +112,9 @@ def inventory_zip(path: Path) -> dict:
 
 
 def main() -> None:
-    dataset = load_config()["dataset"]
-    selection = selected_archive(dataset)
+    config = load_config()
+    dataset = config["dataset"]
+    selection = selected_archive(config)
     api = dataset["dataverse_api"].rstrip("/")
     payload = requests.get(
         f"{api}/datasets/:persistentId/",
