@@ -185,4 +185,4 @@ A guarded Streamlit interface is available in `demo/app.py`. It accepts a truste
 
 ## Day 18 — Selective HSI archive inventory
 
-A manually triggered workflow (`.github/workflows/day18-selective-hsi-inventory.yml`) is configured to download and checksum-verify one pinned 4.60 GB SWIR archive, inspect the ZIP member directory without extraction, and upload inventory JSON only. The selected date-to-DPI mapping remains provisional. See `docs/day18_selective_hsi_inventory.md`. This workflow has not yet been executed.
+A manually triggered workflow (`.github/workflows/day18-selective-hsi-inventory.yml`) is configured to download and checksum-verify one pinned 1.77 GB SWIR archive, inspect the ZIP member directory without extraction, and upload inventory JSON only. The selected date-to-DPI mapping remains provisional. See `docs/day18_selective_hsi_inventory.md`. This workflow has not yet been executed.
