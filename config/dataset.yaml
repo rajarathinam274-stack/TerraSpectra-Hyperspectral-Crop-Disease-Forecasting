@@ -43,6 +43,11 @@ hsi:
     md5: "eceb22056ce83599add42305920c1500"
     date_folder: "20210401"
     date_to_dpi_mapping_status: "provisional; verify against the experimental timetable"
+  selected_sample:
+    rationale: "Representative SWIR pot-side folder for header, binary, reconstructed-image and ROI-coordinate reconnaissance; not a model cohort."
+    archive_member_directory: "20210401/14_G"
+    sample_id: "14_G"
+    max_total_bytes: 150000000
   binary_extension: ".hyspex"
   header_extension: ".hdr"
   published_hyspex_dark_current_corrected: true
