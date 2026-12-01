@@ -27,6 +27,7 @@ Manually start **Day 18 selective HSI archive inventory** from GitHub Actions. I
 - A stream that closes before the pinned byte size is reached fails the job instead of producing a short archive.
 - Progress is logged every 256 MiB and after each retry, so a slow transfer is visible in the job log.
 - Digests are computed over the completed file, so resumed downloads are still checked against the pinned size and MD5.
+- A transfer that fails the integrity check is discarded and downloaded again, up to three times, before the job fails.
 - A concurrency group keeps two dispatches from competing for the same bandwidth.
 
 ### Scientific and storage boundaries
