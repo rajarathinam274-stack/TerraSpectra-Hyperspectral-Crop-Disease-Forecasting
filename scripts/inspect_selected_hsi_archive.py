@@ -76,6 +76,14 @@ def file_digests(path: Path) -> dict:
 def download_once(url: str, destination: Path, expected_bytes: int | None = None) -> None:
     """Fetch the archive, resuming a partial file with an HTTP Range request."""
     offset = destination.stat().st_size if destination.exists() else 0
+    if expected_bytes is not None:
+        if offset == expected_bytes:
+            print("Archive already complete on disk; skipping transfer", flush=True)
+            return
+        if offset > expected_bytes:
+            # A previous attempt left more bytes than the pinned size: start over.
+            offset = 0
+            destination.unlink(missing_ok=True)
     headers = {"Range": f"bytes={offset}-"} if offset else {}
     with requests.get(url, headers=headers, timeout=TIMEOUT, stream=True) as response:
         response.raise_for_status()
