@@ -63,3 +63,16 @@ The reconstructed JPG has PIL dimensions 420 × 320 (width × height), hence an 
 - The overlay is sample-level visual evidence, not proof of registration for all 1,175 SWIR images or VNIR/SWIR cross-modal registration.
 
 The repository workflow Day 20 downloads the prior verified sample artifact (without re-downloading the 1.77 GB archive), runs the repository ENVI header inspector, generates both index-base overlays, and uploads JSON/PNG audit evidence. It deliberately does not set coordinate_base or coordinate_frame automatically.
+
+
+## Reconstructed-JPG overlay validation
+
+The Day 20 audit now emits a second overlay on the reconstructed JPG, in addition to the ENVI-cube overlay. The mapping is derived from the actual spatial dimensions: the ENVI cube is 420 rows × 320 columns, while the JPG is 420 pixels wide × 320 pixels high (array shape 320 × 420). Therefore a cube coordinate `(row, column)` is displayed on this transposed JPG at `(x=row, y=column)`. This is a display transform only; it does not change the coordinates used to index the ENVI cube.
+
+Both zero-based and one-based candidates are retained in both overlays. The candidate masks follow the three visible leaf strips after the axis transform, supporting the cube row/column interpretation for this sample. The one-pixel index-base difference remains unresolved; visual overlap alone is not treated as proof of the correct base. The crop origin and the 420×306 versus 420×320 frame discrepancy also remain unresolved.
+
+The Day 20 artifact now contains:
+- `14G_header_report.json`
+- `14G_roi_registration.json`
+- `14G_roi_overlay.png` (ENVI cube)
+- `14G_roi_jpg_overlay.png` (reconstructed JPG with dimension-derived axis mapping)
