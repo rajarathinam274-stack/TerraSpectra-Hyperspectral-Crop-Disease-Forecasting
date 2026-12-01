@@ -41,3 +41,10 @@ jobs:
           path: data/hsi_inventory/**
           if-no-files-found: error
           retention-days: 30
+      - name: Upload selected SWIR sample for header and ROI inspection
+        uses: actions/upload-artifact@v6
+        with:
+          name: terraspectra-swir-sample-14G
+          path: data/hsi_sample/**
+          if-no-files-found: error
+          retention-days: 30
