@@ -7,6 +7,7 @@ import pytest
 from scripts import inspect_selected_hsi_archive as inventory_module
 from scripts.inspect_selected_hsi_archive import (
     download_and_verify,
+    extract_selected_sample,
     download_once,
     fetch_dataset_metadata,
     inventory_zip,
@@ -215,3 +216,66 @@ def test_download_and_verify_raises_after_repeated_corruption(tmp_path, monkeypa
         download_and_verify("https://example.test/archive.zip", path, len(payload), "f" * 32, attempts=2)
     assert len(calls) == 2
     assert not path.exists()
+
+
+def test_extract_selected_sample_allowlists_and_hashes_members(tmp_path):
+    archive_path = tmp_path / "source.zip"
+    payloads = {
+        "20210401/14_G/14_G.hdr": b"samples = 2\nbands = 2\n",
+        "20210401/14_G/14_G.hyspex": b"binary-data",
+        "20210401/14_G/14_G.jpg": b"jpeg-data",
+        "20210401/14_G/14_G_leaf1.csv": b"row;col\n1;2\n",
+        "20210401/14_G/14_G_leaf2.csv": b"row;col\n3;4\n",
+        "20210401/14_G/ignore.txt": b"not-selected",
+        "20210401/15_G/15_G.hdr": b"other-sample",
+    }
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        for name, payload in payloads.items():
+            archive.writestr(name, payload)
+
+    output = tmp_path / "sample"
+    result = extract_selected_sample(
+        archive_path,
+        {"archive_member_directory": "20210401/14_G", "sample_id": "14_G", "max_total_bytes": 1000},
+        output,
+    )
+
+    assert result["extracted_file_count"] == 5
+    assert result["roi_csv_count"] == 2
+    assert {p.name for p in output.iterdir()} == {
+        "14_G.hdr", "14_G.hyspex", "14_G.jpg", "14_G_leaf1.csv", "14_G_leaf2.csv"
+    }
+    assert all(len(item["sha256"]) == 64 for item in result["files"])
+    assert result["total_extracted_bytes"] == sum(
+        len(payloads[name]) for name in (
+            "20210401/14_G/14_G.hdr",
+            "20210401/14_G/14_G.hyspex",
+            "20210401/14_G/14_G.jpg",
+            "20210401/14_G/14_G_leaf1.csv",
+            "20210401/14_G/14_G_leaf2.csv",
+        )
+    )
+
+
+def test_extract_selected_sample_rejects_missing_required_hsi_file(tmp_path):
+    archive_path = tmp_path / "incomplete.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("20210401/14_G/14_G.hdr", b"header")
+        archive.writestr("20210401/14_G/14_G.jpg", b"image")
+        archive.writestr("20210401/14_G/14_G_leaf1.csv", b"coords")
+    with pytest.raises(ValueError, match="Expected exactly one .hyspex"):
+        extract_selected_sample(
+            archive_path,
+            {"archive_member_directory": "20210401/14_G", "sample_id": "14_G", "max_total_bytes": 1000},
+            tmp_path / "out",
+        )
+
+
+def test_selected_sample_rejects_path_traversal():
+    with pytest.raises(ValueError, match="safe relative ZIP path"):
+        inventory_module.selected_sample(
+            {"hsi": {"selected_sample": {
+                "archive_member_directory": "../14_G", "sample_id": "14_G", "max_total_bytes": 1000
+            }}},
+            {"date_folder": "20210401"},
+        )

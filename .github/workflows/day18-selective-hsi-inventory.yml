@@ -30,14 +30,25 @@ jobs:
           python-version-file: .python-version
       - name: Install project dependencies
         run: python -m pip install -r requirements.txt
-      - name: Test inventory helpers
-        run: python -m pytest -q tests/test_hsi_archive_inventory.py
+      - name: Download and checksum-verify annotation metadata
+        run: python scripts/download_metadata.py
+      - name: Test archive and count-reconciliation helpers
+        run: python -m pytest -q tests/test_hsi_archive_inventory.py tests/test_hsi_archive_counts.py
       - name: Download, checksum and inventory selected SWIR archive
         run: python scripts/inspect_selected_hsi_archive.py
-      - name: Upload ZIP inventory only
+      - name: Reconcile archive leaf counts against the SWIR acquisition table
+        run: python scripts/audit_hsi_archive_counts.py
+      - name: Upload ZIP inventory and count-reconciliation reports
         uses: actions/upload-artifact@v6
         with:
           name: terraspectra-swir-archive-inventory
           path: data/hsi_inventory/**
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload selected SWIR sample for header and ROI inspection
+        uses: actions/upload-artifact@v6
+        with:
+          name: terraspectra-swir-sample-14G
+          path: data/hsi_sample/**
           if-no-files-found: error
           retention-days: 30

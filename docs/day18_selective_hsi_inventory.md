@@ -1,38 +1,33 @@
-## Day 18 — Selective hyperspectral archive inventory
+## Day 18–19 — Selective SWIR archive reconnaissance
 
-This milestone is deliberately limited to **one pinned SWIR ZIP archive**. The archive is downloaded on a manually triggered GitHub-hosted runner, matched against the current Dataverse dataset-version metadata, checked against its pinned byte size and MD5, and inventoried with Python's ZIP directory reader. The archive is deleted after inventory; no raw cube is stored in the repository or uploaded as a workflow artifact.
+The Day 18 workflow downloads one pinned SWIR ZIP archive, validates the Dataverse file record, exact byte size and publisher MD5, and inventories its ZIP members. Day 19 extends the same verified download: while the archive is still in temporary storage, it extracts one explicitly allow-listed pot-side folder for real header, binary, reconstructed-image and leaf-coordinate inspection.
 
-### Selected archive
+### Verified archive
 
 - Dataset DOI: 10.57745/WVP0FJ
 - Dataverse file ID: 398067
 - File: 20210401.zip
 - Directory label: Data/SWIR
-- Size: 1,773,701,391 bytes (~1.77 GB)
+- Size: 1,773,701,391 bytes
 - MD5: eceb22056ce83599add42305920c1500
-- Date-to-DPI mapping: provisional; verify against the experiment timetable
-- Purpose: structural inspection of archive member paths and file types only
+- SHA-256 observed in the successful 1 December 2026 run: 5688cf1fb4300ba2b24fe933b93e6ac9de6a917accdbee00d7772227b798ec0d
+- Date-to-DPI mapping: verified as 20210401 = 20 DPI; see docs/day19_acquisition_timetable.md
 
-### Run
+### Selected sample
 
-Manually start **Day 18 selective HSI archive inventory** from GitHub Actions. It validates the inventory helper tests, downloads the selected file, verifies size and MD5, reads the ZIP directory, and uploads only:
+- ZIP member directory: 20210401/14_G
+- Expected members: 14_G.hdr, 14_G.hyspex, 14_G.jpg, and all matching 14_G_leafN.csv coordinate files
+- Maximum extracted size: 150,000,000 bytes
+- The extractor allows only these exact file classes from the exact configured directory, rejects unsafe paths and symlinks, checks extracted byte counts and records SHA-256 per member.
+- The complete 1.77 GB archive is deleted after inventory and sample extraction. The workflow uploads the JSON inventory and selected sample as separate 30-day artifacts; no data are committed to Git.
 
-- zip_inventory.json — paths, sizes, compressed sizes, CRC values and extension counts
-- archive_download_manifest.json — pinned selection and download verification record
+### Run and outputs
 
-### Failure handling
+Workflow: .github/workflows/day18-selective-hsi-inventory.yml
 
-- The Dataverse metadata request and the archive download are each retried up to four times with linear backoff.
-- A partial download is resumed with an HTTP `Range` request; if the server ignores the range, the transfer restarts from byte 0.
-- A stream that closes before the pinned byte size is reached fails the job instead of producing a short archive.
-- Progress is logged every 256 MiB and after each retry, so a slow transfer is visible in the job log.
-- Digests are computed over the completed file, so resumed downloads are still checked against the pinned size and MD5.
-- A transfer that fails the integrity check is discarded and downloaded again, up to three times, before the job fails.
-- A concurrency group keeps two dispatches from competing for the same bandwidth.
+- terraspectra-swir-archive-inventory: ZIP member list and archive verification manifest
+- terraspectra-swir-sample-14G: one header, one binary, one reconstructed JPG and leaf-coordinate CSV files, plus extraction manifest
 
-### Scientific and storage boundaries
+### Scientific boundaries
 
-- This is not HSI header validation, binary validation, ROI registration or spectral extraction.
-- No image data is retained in the artifact.
-- The selected archive is a final acquisition date candidate; date-to-DPI remains provisional.
-- The approximate 610.8 GB total for all version-1 hyperspectral ZIP archives makes a selective, staged acquisition strategy necessary. Full dataset download is not planned for a hosted runner.
+The successful archive download and checksum establish archive-byte integrity, not ENVI semantic validity. The sample extraction is not yet proof of coordinate base/frame, ROI-to-image registration, calibrated reflectance, disease labels, spectra or model performance. The 20210401 folder-to-DPI mapping remains provisional until the experimental timetable is verified. Inspect the header, binary and coordinates together before extraction of any larger cohort.
