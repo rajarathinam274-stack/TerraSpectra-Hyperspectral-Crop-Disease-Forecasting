@@ -29,8 +29,29 @@ experimental_design:
   side_codes:
     D: "right"
     G: "left"
-  inoculation_date_candidate: "2021-03-12"
-  inoculation_date_status: "provisional; confirm against annotation CSVs and all archive dates"
+  inoculation_date: "2021-03-12"
+  inoculation_date_status: "verified_from_dataset_paper_Figures_1_and_5_and_DPI_table"
+  acquisition_date_to_dpi:
+    "20210311": -1
+    "20210312": 0
+    "20210316": 4
+    "20210317": 5
+    "20210318": 6
+    "20210319": 7
+    "20210320": 8
+    "20210322": 10
+    "20210323": 11
+    "20210324": 12
+    "20210325": 13
+    "20210326": 14
+    "20210327": 15
+    "20210328": 16
+    "20210329": 17
+    "20210330": 18
+    "20210331": 19
+    "20210401": 20
+  no_acquisition_dates: ["20210313", "20210314", "20210315", "20210321"]
+  no_acquisition_dpi: [1, 2, 3, 9]
 
 hsi:
   format: "ENVI"
@@ -42,7 +63,7 @@ hsi:
     filesize: 1773701391
     md5: "eceb22056ce83599add42305920c1500"
     date_folder: "20210401"
-    date_to_dpi_mapping_status: "provisional; verify against the experimental timetable"
+    date_to_dpi_mapping_status: "verified_from_paper_experimental_timetable_and_annotation_DPI_row"
   selected_sample:
     rationale: "Representative SWIR pot-side folder for header, binary, reconstructed-image and ROI-coordinate reconnaissance; not a model cohort."
     archive_member_directory: "20210401/14_G"
