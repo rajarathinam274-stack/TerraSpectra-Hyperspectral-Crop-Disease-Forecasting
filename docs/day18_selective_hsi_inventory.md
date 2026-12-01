@@ -20,6 +20,15 @@ Manually start **Day 18 selective HSI archive inventory** from GitHub Actions. I
 - zip_inventory.json — paths, sizes, compressed sizes, CRC values and extension counts
 - archive_download_manifest.json — pinned selection and download verification record
 
+### Failure handling
+
+- The Dataverse metadata request and the archive download are each retried up to four times with linear backoff.
+- A partial download is resumed with an HTTP `Range` request; if the server ignores the range, the transfer restarts from byte 0.
+- A stream that closes before the pinned byte size is reached fails the job instead of producing a short archive.
+- Progress is logged every 256 MiB and after each retry, so a slow transfer is visible in the job log.
+- Digests are computed over the completed file, so resumed downloads are still checked against the pinned size and MD5.
+- A concurrency group keeps two dispatches from competing for the same bandwidth.
+
 ### Scientific and storage boundaries
 
 - This is not HSI header validation, binary validation, ROI registration or spectral extraction.
