@@ -167,7 +167,7 @@ def main() -> None:
     output.write_text(json.dumps(audit, indent=2, ensure_ascii=False), encoding="utf-8")
     for filename, summary in summaries.items():
         print(f"{filename}: {summary['rows']} rows x {summary['column_count']} columns")
-    print(f"Configured genotype vocabulary verified: {genotype_validation["observed"]}")
+    print(f"Configured genotype vocabulary verified: {genotype_validation['observed']}")
     print(f"Audit JSON written to: {output}")
 
 
