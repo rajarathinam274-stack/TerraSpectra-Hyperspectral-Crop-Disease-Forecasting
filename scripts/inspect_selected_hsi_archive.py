@@ -142,6 +142,32 @@ def verify_integrity(result: dict, expected_size: int, expected_md5: str) -> Non
         raise IOError(f"Archive MD5 mismatch: expected {expected_md5}, got {result['md5']}")
 
 
+def download_and_verify(
+    url: str,
+    destination: Path,
+    expected_size: int,
+    expected_md5: str,
+    attempts: int = 3,
+) -> dict:
+    """Re-download a corrupt transfer instead of failing on a single bad stream."""
+    last_error: Exception | None = None
+    for attempt in range(1, attempts + 1):
+        result = stream_download(url, destination, expected_bytes=int(expected_size))
+        try:
+            verify_integrity(result, expected_size, expected_md5)
+            return result
+        except IOError as error:
+            last_error = error
+            destination.unlink(missing_ok=True)
+            if attempt < attempts:
+                print(
+                    f"Integrity check {attempt}/{attempts} failed ({error}); discarding the file and "
+                    "downloading it again",
+                    flush=True,
+                )
+    raise last_error  # type: ignore[misc]
+
+
 def inventory_zip(path: Path) -> dict:
     entries = []
     extension_counts = Counter()
@@ -204,8 +230,12 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="terraspectra-hsi-") as temp:
         archive_path = Path(temp) / selection["filename"]
         download_url = f"{api}/access/datafile/{selection['file_id']}"
-        download = stream_download(download_url, archive_path, expected_bytes=int(selection["filesize"]))
-        verify_integrity(download, selection["filesize"], selection["md5"])
+        download = download_and_verify(
+            download_url,
+            archive_path,
+            int(selection["filesize"]),
+            selection["md5"],
+        )
         zip_summary = inventory_zip(archive_path)
 
     zip_summary.update({

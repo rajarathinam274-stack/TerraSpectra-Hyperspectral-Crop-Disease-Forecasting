@@ -6,6 +6,7 @@ import pytest
 
 from scripts import inspect_selected_hsi_archive as inventory_module
 from scripts.inspect_selected_hsi_archive import (
+    download_and_verify,
     download_once,
     fetch_dataset_metadata,
     inventory_zip,
@@ -175,3 +176,42 @@ def test_fetch_dataset_metadata_retries_transient_failures(monkeypatch):
 
     assert len(calls) == 2
     assert payload["data"]["latestVersion"]["versionNumber"] == 1
+
+
+def test_download_and_verify_redownloads_a_corrupt_transfer(tmp_path, monkeypatch):
+    path = tmp_path / "archive.zip"
+    expected = b"trusted-archive-bytes"
+    digests = [
+        {"bytes": len(expected), "md5": "0" * 32, "sha256": "0" * 64},
+        {"bytes": len(expected), "md5": hashlib.md5(expected).hexdigest(), "sha256": hashlib.sha256(expected).hexdigest()},
+    ]
+
+    def fake_stream_download(url, destination, expected_bytes=None, attempts=4):
+        destination.write_bytes(expected)
+        return digests.pop(0)
+
+    monkeypatch.setattr(inventory_module, "stream_download", fake_stream_download)
+
+    result = download_and_verify("https://example.test/archive.zip", path, len(expected),
+                                 hashlib.md5(expected).hexdigest())
+
+    assert result["md5"] == hashlib.md5(expected).hexdigest()
+    assert digests == []
+
+
+def test_download_and_verify_raises_after_repeated_corruption(tmp_path, monkeypatch):
+    path = tmp_path / "archive.zip"
+    payload = b"corrupt"
+    calls = []
+
+    def fake_stream_download(url, destination, expected_bytes=None, attempts=4):
+        calls.append(url)
+        destination.write_bytes(payload)
+        return {"bytes": len(payload), "md5": hashlib.md5(payload).hexdigest(), "sha256": "0" * 64}
+
+    monkeypatch.setattr(inventory_module, "stream_download", fake_stream_download)
+
+    with pytest.raises(IOError, match="MD5 mismatch"):
+        download_and_verify("https://example.test/archive.zip", path, len(payload), "f" * 32, attempts=2)
+    assert len(calls) == 2
+    assert not path.exists()
