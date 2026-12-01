@@ -11,7 +11,7 @@ The Day 18 workflow downloads one pinned SWIR ZIP archive, validates the Dataver
 - Size: 1,773,701,391 bytes
 - MD5: eceb22056ce83599add42305920c1500
 - SHA-256 observed in the successful 1 December 2026 run: 5688cf1fb4300ba2b24fe933b93e6ac9de6a917accdbee00d7772227b798ec0d
-- Date-to-DPI mapping: provisional; do not treat folder date as a verified biological timestamp
+- Date-to-DPI mapping: verified as 20210401 = 20 DPI; see docs/day19_acquisition_timetable.md
 
 ### Selected sample
 
