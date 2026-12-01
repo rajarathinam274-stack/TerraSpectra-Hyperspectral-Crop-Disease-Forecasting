@@ -99,7 +99,11 @@ roi_extraction:
   coordinate_column_2: "horizontal_column_x"
   coordinate_base: null
   coordinate_base_note: "Must be explicitly established from actual CSV/export convention; CLI requires 0 or 1."
+  coordinate_base_candidate: 1
+  coordinate_base_candidate_note: "Probable from MATLAB processing provenance and sample overlay; both bases remain in-bounds and differ by one pixel, so do not finalize automatically."
   coordinate_frame: null
+  coordinate_frame_candidate: "ENVI_cube_row_column_axes"
+  coordinate_frame_candidate_note: "Sample coordinates in (row,column) order visually align with the ENVI cube; crop origin/offset remains unresolved because the paper reports 420x306 reframed pixels while the stored cube is 420x320."
   coordinate_frame_note: "Must be declared as source_image or reframed_image after inspecting actual files."
   reframed_image_offsets:
     row_offset: null
