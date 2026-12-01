@@ -8,7 +8,9 @@ import time
 import zipfile
 from collections import Counter
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import re
+import stat
 
 import requests
 import yaml
@@ -36,6 +38,93 @@ def selected_archive(config: dict) -> dict:
     if missing:
         raise ValueError("Missing selected archive fields: " + ", ".join(sorted(missing)))
     return selection
+
+
+
+def selected_sample(config: dict, archive_selection: dict) -> dict:
+    sample = config.get("hsi", {}).get("selected_sample")
+    if not sample:
+        raise ValueError("No hsi.selected_sample configured")
+    required = {"archive_member_directory", "sample_id", "max_total_bytes"}
+    missing = required - set(sample)
+    if missing:
+        raise ValueError("Missing selected sample fields: " + ", ".join(sorted(missing)))
+    member_dir = PurePosixPath(str(sample["archive_member_directory"]))
+    if member_dir.is_absolute() or any(part in {"", ".", ".."} for part in member_dir.parts):
+        raise ValueError("Selected sample directory must be a safe relative ZIP path")
+    if len(member_dir.parts) != 2 or member_dir.parts[0] != str(archive_selection.get("date_folder", "")):
+        raise ValueError("Selected sample directory must be exactly <pinned-date-folder>/<pot_side>")
+    sample_id = str(sample["sample_id"])
+    if not re.fullmatch(r"[0-9]+_[GD]", sample_id) or member_dir.name != sample_id:
+        raise ValueError("Selected sample_id must match its pot-side directory, e.g. 14_G")
+    if int(sample["max_total_bytes"]) <= 0:
+        raise ValueError("selected_sample.max_total_bytes must be positive")
+    return sample
+
+
+def extract_selected_sample(archive_path: Path, sample: dict, output_dir: Path) -> dict:
+    """Extract one allow-listed pot-side sample and hash every extracted member."""
+    member_dir = PurePosixPath(str(sample["archive_member_directory"]))
+    sample_id = str(sample["sample_id"])
+    allowed: dict[str, list[zipfile.ZipInfo]] = {".hdr": [], ".hyspex": [], ".jpg": [], ".csv": []}
+    with zipfile.ZipFile(archive_path, "r") as archive:
+        for info in archive.infolist():
+            if info.is_dir() or PurePosixPath(info.filename).parent != member_dir:
+                continue
+            name = PurePosixPath(info.filename).name
+            suffix = PurePosixPath(name).suffix.lower()
+            if suffix not in allowed:
+                continue
+            if suffix == ".csv" and not re.fullmatch(re.escape(sample_id) + r"_leaf[0-9]+\.csv", name):
+                continue
+            if suffix != ".csv" and name != sample_id + suffix:
+                continue
+            unix_mode = (info.external_attr >> 16) & 0o170000
+            if unix_mode == stat.S_IFLNK:
+                raise ValueError(f"Refusing symlink member: {info.filename}")
+            allowed[suffix].append(info)
+
+        for suffix in (".hdr", ".hyspex", ".jpg"):
+            if len(allowed[suffix]) != 1:
+                raise ValueError(f"Expected exactly one {suffix} for {sample_id}; found {len(allowed[suffix])}")
+        if not allowed[".csv"]:
+            raise ValueError(f"No leaf-coordinate CSV files found for {sample_id}")
+        selected = [*allowed[".hdr"], *allowed[".hyspex"], *allowed[".jpg"], *sorted(allowed[".csv"], key=lambda x: x.filename)]
+        total_expected = sum(info.file_size for info in selected)
+        if total_expected > int(sample["max_total_bytes"]):
+            raise ValueError(f"Selected sample exceeds configured extraction limit: {total_expected} bytes")
+        if output_dir.exists() and any(output_dir.iterdir()):
+            raise FileExistsError(f"Sample output directory must be empty: {output_dir}")
+        output_dir.mkdir(parents=True, exist_ok=True)
+        records = []
+        for info in selected:
+            filename = PurePosixPath(info.filename).name
+            destination = output_dir / filename
+            digest = hashlib.sha256()
+            written = 0
+            with archive.open(info, "r") as source, destination.open("wb") as target:
+                for chunk in iter(lambda: source.read(CHUNK_SIZE), b""):
+                    target.write(chunk)
+                    digest.update(chunk)
+                    written += len(chunk)
+            if written != info.file_size:
+                raise IOError(f"Extracted byte count mismatch for {info.filename}: {written} != {info.file_size}")
+            records.append({
+                "archive_member": info.filename,
+                "filename": filename,
+                "bytes": written,
+                "crc32": f"{info.CRC:08x}",
+                "sha256": digest.hexdigest(),
+            })
+    return {
+        "sample_id": sample_id,
+        "archive_member_directory": str(member_dir),
+        "extracted_file_count": len(records),
+        "total_extracted_bytes": sum(item["bytes"] for item in records),
+        "roi_csv_count": len(allowed[".csv"]),
+        "files": records,
+        "scientific_scope": "Selected sample bytes extracted from the checksum-verified archive; extraction alone does not validate header semantics, coordinate frame, ROI registration or reflectance calibration.",
+    }
 
 
 def find_file_record(payload: dict, selection: dict) -> dict:
@@ -221,6 +310,7 @@ def main() -> None:
     config = load_config()
     dataset = config["dataset"]
     selection = selected_archive(config)
+    sample_selection = selected_sample(config, selection)
     api = dataset["dataverse_api"].rstrip("/")
     payload = fetch_dataset_metadata(api, dataset["persistent_id"])
     find_file_record(payload, selection)
@@ -237,6 +327,11 @@ def main() -> None:
             selection["md5"],
         )
         zip_summary = inventory_zip(archive_path)
+        sample_manifest = extract_selected_sample(
+            archive_path,
+            sample_selection,
+            ROOT / "data" / "hsi_sample",
+        )
 
     zip_summary.update({
         "source_file_id": selection["file_id"],
@@ -248,9 +343,11 @@ def main() -> None:
         "date_folder": selection.get("date_folder"),
         "date_to_dpi_mapping_status": selection.get("date_to_dpi_mapping_status"),
         "inventory_created_utc": datetime.now(timezone.utc).isoformat(),
-        "extraction_performed": False,
+        "extraction_performed": True,
+        "selected_sample": sample_selection,
+        "sample_extracted_file_count": sample_manifest["extracted_file_count"],
         "raw_archive_retained": False,
-        "scientific_scope": "ZIP member inventory only; no spectra, symptom labels, ROI registration or model metrics validated.",
+        "scientific_scope": "ZIP inventory plus one allow-listed pot-side sample extraction; no spectral values, symptom labels, ROI registration or model metrics validated.",
     })
     (output_dir / "zip_inventory.json").write_text(json.dumps(zip_summary, indent=2), encoding="utf-8")
     manifest = {
@@ -259,13 +356,15 @@ def main() -> None:
         "selected_archive": selection,
         "download_verification": download,
         "inventory_file": "data/hsi_inventory/zip_inventory.json",
-        "archive_deleted_after_inventory": True,
+        "archive_deleted_after_inventory_and_sample_extraction": True,
+        "sample_extraction": sample_manifest,
         "created_utc": datetime.now(timezone.utc).isoformat(),
     }
     (output_dir / "archive_download_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     print(f"Archive verified and inventoried: {selection['filename']} ({download['bytes']:,} bytes)")
     print(f"ZIP members: {zip_summary['file_count']}; extension counts: {zip_summary['extension_counts']}")
-    print("Raw archive was deleted; only inventory JSON outputs remain.")
+    print(f"Selected sample extracted: {sample_manifest['sample_id']} ({sample_manifest['total_extracted_bytes']:,} bytes; {sample_manifest['roi_csv_count']} ROI CSVs)")
+    print("Raw archive was deleted; only inventory JSON and the selected sample remain.")
 
 
 if __name__ == "__main__":
