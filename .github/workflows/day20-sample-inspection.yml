@@ -92,6 +92,7 @@ jobs:
           --config config/dataset.yaml
           --output-json data/hsi_inventory/14G_roi_registration.json
           --output-overlay data/hsi_inventory/14G_roi_overlay.png
+          --output-jpg-overlay data/hsi_inventory/14G_roi_jpg_overlay.png
       - name: Upload header and ROI audit
         uses: actions/upload-artifact@v6
         with:
@@ -100,5 +101,6 @@ jobs:
             data/hsi_inventory/14G_header_report.json
             data/hsi_inventory/14G_roi_registration.json
             data/hsi_inventory/14G_roi_overlay.png
+            data/hsi_inventory/14G_roi_jpg_overlay.png
           if-no-files-found: error
           retention-days: 30

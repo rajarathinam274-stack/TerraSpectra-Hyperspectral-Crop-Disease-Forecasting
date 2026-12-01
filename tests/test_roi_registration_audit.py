@@ -3,6 +3,7 @@ import numpy as np
 from scripts.audit_roi_registration import (
     compare_jpg_spatial_axes,
     coordinate_candidate_audit,
+    cube_yx_to_jpg_xy,
     nearest_wavelength_index,
 )
 
@@ -34,3 +35,26 @@ def test_jpg_spatial_axes_detect_transposed_reconstruction():
 
 def test_nearest_wavelength_index():
     assert nearest_wavelength_index([900, 994.2, 1100], 994.0) == 1
+
+
+
+def test_cube_coordinates_map_to_transposed_jpg_axes():
+    coords = np.array([[127, 1], [140, 307]], dtype=np.int64)
+    mapped = cube_yx_to_jpg_xy(coords, (420, 320), (420, 320))
+    assert mapped.tolist() == [[127, 1], [140, 307]]
+
+
+def test_cube_coordinates_map_to_same_orientation_jpg_axes():
+    coords = np.array([[127, 1], [140, 307]], dtype=np.int64)
+    mapped = cube_yx_to_jpg_xy(coords, (320, 420), (420, 320))
+    assert mapped.tolist() == [[1, 127], [307, 140]]
+
+
+def test_cube_coordinates_reject_incompatible_jpg_dimensions():
+    coords = np.array([[127, 1]], dtype=np.int64)
+    try:
+        cube_yx_to_jpg_xy(coords, (400, 300), (420, 320))
+    except ValueError as exc:
+        assert "incompatible" in str(exc)
+    else:
+        raise AssertionError("Expected incompatible spatial dimensions to be rejected")
