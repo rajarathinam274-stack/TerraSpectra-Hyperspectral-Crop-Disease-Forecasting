@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 METADATA_DIR = ROOT / "data" / "metadata"
@@ -31,6 +32,29 @@ def candidate_columns(columns) -> dict[str, list[str]]:
         ]
         for role, tokens in COLUMN_HINTS.items()
     }
+
+
+
+def validate_genotype_vocabulary(observed_values, configured_values) -> dict:
+    """Require configured genotype codes to match the source annotation vocabulary."""
+    observed = sorted({
+        str(value).strip()
+        for value in observed_values
+        if pd.notna(value) and str(value).strip()
+    })
+    configured = sorted({
+        str(value).strip()
+        for value in configured_values
+        if str(value).strip()
+    })
+    if not configured:
+        raise ValueError("experimental_design.genotypes must contain at least one genotype code.")
+    if observed != configured:
+        raise ValueError(
+            "Configured genotype vocabulary does not match Data_description.csv: "
+            f"configured={configured}, observed={observed}"
+        )
+    return {"configured": configured, "observed": observed, "matches": True}
 
 
 def count_table_profile(path: Path) -> dict:
@@ -111,6 +135,18 @@ def compare_modalities(vnir_path: Path, swir_path: Path) -> dict:
 def main() -> None:
     paths = selected_metadata_csv_paths(METADATA_DIR)
     summaries = {path.name: summarize_csv(path) for path in paths}
+
+    config_path = ROOT / "config" / "dataset.yaml"
+    with config_path.open("r", encoding="utf-8") as handle:
+        config = yaml.safe_load(handle) or {}
+    description = read_source_metadata_csv(METADATA_DIR / "Data_description.csv")
+    if description.shape[1] < 4:
+        raise ValueError("Data_description.csv does not contain the expected genotype column.")
+    genotype_validation = validate_genotype_vocabulary(
+        description.iloc[:, 3],
+        config.get("experimental_design", {}).get("genotypes", []),
+    )
+
     comparison = {}
     if "VNIR_data.csv" in summaries and "SWIR_data.csv" in summaries:
         comparison["VNIR_data.csv__vs__SWIR_data.csv"] = compare_modalities(
@@ -119,6 +155,7 @@ def main() -> None:
     audit = {
         "source": "Recherche Data Gouv DOI 10.57745/WVP0FJ, dataset version 1",
         "files": summaries,
+        "configured_genotype_vocabulary": genotype_validation,
         "spectral_count_table_comparison": comparison,
         "interpretation_warning": (
             "The source CSVs are semicolon-delimited CP1252 tables. The VNIR/SWIR files are "
@@ -130,6 +167,7 @@ def main() -> None:
     output.write_text(json.dumps(audit, indent=2, ensure_ascii=False), encoding="utf-8")
     for filename, summary in summaries.items():
         print(f"{filename}: {summary['rows']} rows x {summary['column_count']} columns")
+    print(f"Configured genotype vocabulary verified: {genotype_validation["observed"]}")
     print(f"Audit JSON written to: {output}")
 
 
