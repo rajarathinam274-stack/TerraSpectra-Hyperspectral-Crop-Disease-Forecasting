@@ -50,6 +50,31 @@ def compare_jpg_spatial_axes(jpg_size_width_height, cube_shape_rows_columns):
         "jpg_array_axes_swapped_relative_to_cube": array_shape == (columns, rows),
     }
 
+
+def cube_yx_to_jpg_xy(coordinates_yx, jpg_size_width_height, cube_shape_rows_columns):
+    """Map ENVI cube (row, column) coordinates to displayed JPG (x, y) coordinates."""
+    coords = np.asarray(coordinates_yx, dtype=np.int64)
+    if coords.ndim != 2 or coords.shape[1] != 2:
+        raise ValueError("coordinates_yx must be an N x 2 array.")
+    width, height = map(int, jpg_size_width_height)
+    rows, columns = map(int, cube_shape_rows_columns[:2])
+    jpg_array_shape = (height, width)
+    if jpg_array_shape == (rows, columns):
+        xy = np.column_stack((coords[:, 1], coords[:, 0]))
+    elif jpg_array_shape == (columns, rows):
+        xy = np.column_stack((coords[:, 0], coords[:, 1]))
+    else:
+        raise ValueError(
+            f"JPG array shape {jpg_array_shape} is incompatible with cube spatial shape {(rows, columns)}."
+        )
+    inside = (
+        (xy[:, 0] >= 0) & (xy[:, 0] < width)
+        & (xy[:, 1] >= 0) & (xy[:, 1] < height)
+    )
+    if not np.all(inside):
+        raise ValueError(f"{int((~inside).sum())} mapped coordinates fall outside the JPG dimensions.")
+    return xy
+
 def nearest_wavelength_index(wavelengths_nm, target_nm):
     values = np.asarray(wavelengths_nm, dtype=np.float64).reshape(-1)
     if not len(values) or not np.all(np.isfinite(values)):
@@ -57,7 +82,8 @@ def nearest_wavelength_index(wavelengths_nm, target_nm):
     return int(np.argmin(np.abs(values - float(target_nm))))
 
 def audit_sample(header_path, image_path, coordinates_dir, modality, config_path,
-                 output_json, output_overlay, target_wavelength_nm=994.0):
+                 output_json, output_overlay, target_wavelength_nm=994.0,
+                 output_jpg_overlay=None):
     header_path, image_path, coordinates_dir = Path(header_path), Path(image_path), Path(coordinates_dir)
     with Path(config_path).open("r", encoding="utf-8") as handle:
         config = yaml.safe_load(handle)
@@ -88,10 +114,13 @@ def audit_sample(header_path, image_path, coordinates_dir, modality, config_path
             candidate_reports[str(base)].append(candidate)
             coordinates_by_base[str(base)].append((leaf_id, coords))
     jpg_path = header_path.with_suffix(".jpg")
-    jpg_orientation = None
+    jpg_orientation, jpg_array, jpg_size = None, None, None
     if jpg_path.is_file():
         with Image.open(jpg_path) as jpg:
             jpg_orientation = compare_jpg_spatial_axes(jpg.size, cube_shape)
+            jpg_size = jpg.size
+            jpg_array = np.asarray(jpg.convert("RGB"))
+
     profile = config.get("hsi", {}).get("sensor_profiles", {}).get(modality.upper(), {})
     reframed_shape = profile.get("paper_reported_reframed_shape")
     crop_difference = ([int(cube_shape[i]) - int(reframed_shape[i]) for i in range(2)]
@@ -111,6 +140,29 @@ def audit_sample(header_path, image_path, coordinates_dir, modality, config_path
     output_overlay.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_overlay, dpi=160)
     plt.close(fig)
+
+    jpg_overlay_path = None
+    if output_jpg_overlay is not None:
+        if jpg_array is None or jpg_size is None:
+            raise FileNotFoundError(f"Reconstructed JPG is required for the requested overlay: {jpg_path}")
+        jpg_width, jpg_height = map(int, jpg_size)
+        jpg_fig, jpg_axes = plt.subplots(1, 2, figsize=(14, 6), constrained_layout=True)
+        for ax, base in zip(jpg_axes, (0, 1)):
+            ax.imshow(jpg_array)
+            for leaf_id, coords in coordinates_by_base[str(base)]:
+                xy = cube_yx_to_jpg_xy(coords, jpg_size, cube_shape)
+                ax.scatter(xy[:, 0], xy[:, 1], s=0.25, label=leaf_id)
+            ax.set_xlim(0, jpg_width - 1)
+            ax.set_ylim(jpg_height - 1, 0)
+            ax.set_xlabel("JPG column (x)")
+            ax.set_ylabel("JPG row (y)")
+            ax.set_title(f"Reconstructed JPG ROI overlay — candidate base {base}")
+            ax.legend(markerscale=8)
+        jpg_overlay_path = Path(output_jpg_overlay)
+        jpg_overlay_path.parent.mkdir(parents=True, exist_ok=True)
+        jpg_fig.savefig(jpg_overlay_path, dpi=160)
+        plt.close(jpg_fig)
+
     all_in_bounds = all(x["all_coordinates_within_cube"]
                         for group in candidate_reports.values() for x in group)
     report = {
@@ -131,6 +183,11 @@ def audit_sample(header_path, image_path, coordinates_dir, modality, config_path
         "paper_reported_reframed_shape_rows_columns": reframed_shape,
         "cube_minus_paper_reframed_shape": crop_difference,
         "overlay_path": str(output_overlay),
+        "jpg_overlay_path": None if jpg_overlay_path is None else str(jpg_overlay_path),
+        "jpg_overlay_coordinate_transform": (
+            "ENVI cube (row,column) mapped to JPG (x,y) by spatial-dimension comparison; "
+            "axes are swapped only for a transposed JPG."
+        ) if jpg_overlay_path is not None else None,
         "coordinate_base_decision": "not_automatically_selected",
         "coordinate_frame_decision": "not_automatically_selected",
         "manual_review_required": True,
@@ -139,6 +196,7 @@ def audit_sample(header_path, image_path, coordinates_dir, modality, config_path
             "Both zero-based and one-based candidates are reported; a one-pixel shift can leave both candidates within bounds.",
             "The overlay is drawn on ENVI cube row/column axes, not on the reconstructed JPG.",
             "If the JPG array axes are transposed relative to the cube, swap axes for JPG visualization only; do not change cube ROI coordinates on that basis.",
+            "The JPG overlay is a separate visualization of the same candidate cube coordinates; it does not independently establish index base or crop offsets.",
             "The paper-reported reframed dimensions may differ from stored cube dimensions. Confirm crop origin/offset and pixel-index base before cohort extraction.",
         ],
         "scientific_scope": "Header/binary structure and candidate coordinate alignment for one SWIR sample only; not full-dataset ROI validation, reflectance calibration, disease-label validation or model evaluation.",
@@ -157,11 +215,12 @@ def main():
     parser.add_argument("--config", type=Path, default=Path("config/dataset.yaml"))
     parser.add_argument("--output-json", type=Path, required=True)
     parser.add_argument("--output-overlay", type=Path, required=True)
+    parser.add_argument("--output-jpg-overlay", type=Path, default=None)
     parser.add_argument("--target-wavelength-nm", type=float, default=994.0)
     args = parser.parse_args()
     report = audit_sample(args.header, args.image, args.coordinates_dir, args.modality,
                           args.config, args.output_json, args.output_overlay,
-                          args.target_wavelength_nm)
+                          args.target_wavelength_nm, args.output_jpg_overlay)
     print(json.dumps({
         "sample_id": report["sample_id"],
         "cube_shape": report["header_report"]["shape_rows_columns_bands"],
@@ -172,6 +231,7 @@ def main():
         "manual_review_required": report["manual_review_required"],
         "output_json": str(args.output_json),
         "output_overlay": str(args.output_overlay),
+        "output_jpg_overlay": report["jpg_overlay_path"],
     }, indent=2))
 
 if __name__ == "__main__":
