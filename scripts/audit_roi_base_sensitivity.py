@@ -21,7 +21,7 @@ except ImportError:
     from hsi_io import inspect_envi_header
 
 
-BAND_PATTERN = re.compile(r"^band_\\d{3}$")
+BAND_PATTERN = re.compile(r"^band_\d{3}$")
 
 
 def _band_columns(record):
