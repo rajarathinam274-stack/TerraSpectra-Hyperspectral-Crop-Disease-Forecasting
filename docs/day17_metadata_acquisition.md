@@ -83,3 +83,8 @@ The PR's software CI is pending. The real-data parser has not yet been executed 
 - **ROI registration and fusion:** NO-GO until actual image archives, ENVI headers and coordinate CSVs are inspected and validated.
 
 No real model metrics, disease-detection results, spectral interpretation or forecasting results are claimed.
+
+
+## Configuration consistency correction
+
+The verified version-1 `Data_description.csv` genotype vocabulary is exactly `EPO_67` and `EPO_68`. The experiment configuration was corrected from zero-padded `EPO_067`/`EPO_068` to those source values. The annotation audit now fails closed if configured genotype codes differ from the actual source table. This protects downstream annotation joins from silent category mismatches; it does not alter any biological observation.

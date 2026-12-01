@@ -16,7 +16,7 @@ dataset:
 
 experimental_design:
   pot_count: 48
-  genotypes: ["EPO_067", "EPO_068"]
+  genotypes: ["EPO_67", "EPO_68"]
   pots_per_genotype: 24
   infected_pots_per_genotype: 12
   non_infected_pots_per_genotype: 12
