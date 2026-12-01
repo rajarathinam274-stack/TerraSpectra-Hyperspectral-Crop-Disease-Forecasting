@@ -2,6 +2,12 @@ name: Day 20 real SWIR sample header and ROI audit
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/audit_roi_registration.py
+      - tests/test_roi_registration_audit.py
+      - .github/workflows/day20-sample-inspection.yml
+      - config/dataset.yaml
   push:
     branches: [main]
     paths:
