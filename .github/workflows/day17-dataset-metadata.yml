@@ -13,9 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
           cache: pip
@@ -38,7 +38,7 @@ jobs:
           python -m compileall -q scripts tests
       - name: Upload dataset metadata and audit outputs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: terraspectra-dataset-metadata-audit-${{ github.sha }}
           path: data/metadata/**

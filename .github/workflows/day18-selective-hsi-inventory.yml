@@ -12,15 +12,20 @@ on:
 permissions:
   contents: read
 
+# One 1.77 GB download at a time; a second dispatch waits instead of competing for bandwidth.
+concurrency:
+  group: day18-selective-hsi-inventory
+  cancel-in-progress: false
+
 jobs:
   inspect-selected-archive:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
       - name: Install project dependencies
@@ -30,7 +35,7 @@ jobs:
       - name: Download, checksum and inventory selected SWIR archive
         run: python scripts/inspect_selected_hsi_archive.py
       - name: Upload ZIP inventory only
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: terraspectra-swir-archive-inventory
           path: data/hsi_inventory/**
