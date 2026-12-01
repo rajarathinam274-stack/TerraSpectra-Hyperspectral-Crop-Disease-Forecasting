@@ -52,3 +52,7 @@ This is a cross-check of the static treatment/identity metadata and acquisition 
 - Treatment remains the experimental inoculation assignment.
 - The confidence level is a static confidence annotation derived from visual symptom evaluation; it is not a complete date-specific longitudinal outcome table.
 - Day 20 is the paper's symptom-assessment endpoint. A forecasting experiment still requires a defensible prediction origin and future outcome labels linked to stable biological identities.
+
+## Archive-to-table count reconciliation
+
+The Day 18/19 GitHub workflow now downloads and checksum-verifies the three annotation CSVs, inventories the selected SWIR archive, then compares the number of leaf-coordinate CSV members in every pot-side folder with the source SWIR count table for the verified DPI. The result is written to data/hsi_inventory/sample_count_reconciliation.json. A successful count reconciliation is a file-count/metadata consistency check only; it does not inspect the coordinate values or prove that pixels are registered to the correct leaf.
