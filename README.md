@@ -30,13 +30,15 @@ Use --modality SWIR for SWIR files. See docs/day3_hsi_ingestion_calibration.md f
     python scripts/extract_leaf_spectra.py \
       --root /path/to/extracted/VNIR \
       --modality VNIR \
-      --coordinate-base 0 \
-      --coordinate-frame source_image \
+      --coordinate-base "$VERIFIED_COORDINATE_BASE" \
+      --coordinate-frame "$VERIFIED_COORDINATE_FRAME" \
+      --row-offset "$VERIFIED_ROW_OFFSET" \
+      --col-offset "$VERIFIED_COLUMN_OFFSET" \
       --output data/processed/vnir_leaf_spectra.csv \
       --audit data/processed/vnir_roi_audit.json \
       --max-images 1
 
-The coordinate base and frame must be verified from the actual archive. For reframed coordinates, provide verified row/column offsets. See docs/day4_roi_extraction.md.
+Do not copy placeholder values into a run. Set these variables only after validating the actual modality's coordinate base, frame and crop origin. The current SWIR sample audit indicates that its CSV coordinates were generated after reframing; its exact crop origin is still unresolved. See docs/day4_roi_extraction.md and docs/day20_sample_hsi_audit.md.
 
 ## Exploratory spectral analysis (Day 5)
 
