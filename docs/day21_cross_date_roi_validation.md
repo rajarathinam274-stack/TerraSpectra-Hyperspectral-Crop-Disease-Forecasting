@@ -103,9 +103,21 @@ The 19-DPI coordinate CSVs contain 2,627, 2,292 and 2,141 unique pixels for leav
 
 All 14 fully frame-valid candidates under 420 × 307 use coordinate base 1 and column crop origins 0 through 13. Their worst-leaf ROI-minus-annular-background contrast values are all negative (approximately −35.89 to −30.99 intensity units); none has positive contrast for every leaf. Therefore, the geometric validity result does not identify a unique crop origin or prove semantic ROI registration.
 
-An independent bounds check of the actual 20-DPI CSVs and the corrected 19-DPI CSVs shows the same geometric pattern under a 420 × 307 candidate: base-1 coordinates fit the reframed shape and all 14 source-cube crop origins 0–13 remain in bounds. This is a coordinate-bounds check only. A full 420 × 307 contrast sweep was executed for 19 DPI, not for 20 DPI; the 20-DPI repository report still uses the 420 × 306 paper-reported shape and has zero fully frame-valid candidates.
+The Day 20 workflow was extended in PR #16 to run the same full crop-origin contrast sweep on the 20210401/20-DPI sample under the explicit 420 × 307 hypothesis. The PR workflow completed successfully:
 
-The 306/307 discrepancy therefore remains unresolved. The 420 × 307 hypothesis is coordinate-bounds-consistent on these two samples, but is not publisher-reported and is not yet a validated dataset-wide shape.
+- Workflow: [Day 20 real SWIR sample audit, run #46906490791](https://github.com/rajarathinam274-stack/TerraSpectra-Hyperspectral-Crop-Disease-Forecasting/actions/runs/46906490791)
+- Artifact: [terraspectra-swir-14G-header-roi-audit, artifact 15619285893](https://github.com/rajarathinam274-stack/TerraSpectra-Hyperspectral-Crop-Disease-Forecasting/actions/runs/46906490791/artifacts/15619285893)
+
+| 20210401 / 20-DPI candidate shape | Total candidates | Diagnostic candidates | Fully frame-valid candidates |
+|---|---:|---:|---:|
+| 420 × 306 (paper-reported) | 30 | 27 | 0 |
+| 420 × 307 (explicit exploratory override) | 28 | 27 | 14 |
+
+Under 420 × 307, all 14 fully frame-valid candidates use coordinate base 1 and column crop origins 0–13. All 14 also have positive worst-leaf ROI-minus-annular-background contrast at the selected 994.185342 nm band (range 6.96–17.04 dark-current-corrected intensity units). The diagnostic rank-1 candidate is base 1, column offset 13, with worst-leaf contrast 17.0378 and mean leaf contrast 262.7988. This is a ranking heuristic, not proof that offset 13 is the correct crop origin; 14 geometrically valid offsets remain.
+
+The 19-DPI 420 × 307 sweep has the same 14 geometrically valid base-1 offsets, but every candidate's worst-leaf contrast is negative (approximately −35.89 to −30.99), and none has positive contrast for every leaf. Among base-1 candidates, the highest worst-leaf contrast is at offset 0, unlike the 20-DPI diagnostic's offset 13. The date-dependent disagreement shows that the single-band contrast ranking is not a stable crop-origin selector. It may reflect date/sample intensity and background differences; it does not establish that the physical crop origin changed.
+
+The 306/307 discrepancy therefore remains unresolved. The 420 × 307 hypothesis is coordinate-bounds-consistent on both inspected 14_G dates, but is not publisher-reported and is not yet a validated dataset-wide shape. No coordinate base, frame or crop origin is selected.
 
 ### Cross-date interpretation
 
@@ -122,8 +134,8 @@ The same pot-side folder identifier `14_G` exists at 19 and 20 DPI, but the per-
 
 ## Next gate
 
-1. Run the full 420 × 307 contrast/crop-origin sweep on the 20-DPI sample, using the same scoring implementation as the 19-DPI run.
-2. Repeat the two-date test on additional pot-side samples, including a different side/pot, to test whether the coordinate convention and crop-origin rule generalize.
+1. Repeat the two-date test on additional pot-side samples across the four genotype/treatment assignment combinations. The verified SWIR table and both archive inventories contain three leaves for each of these candidates at 19 and 20 DPI: 14_G (EPO_68/Infected), 16_G (EPO_68/Non-infected), 20_G (EPO_67/Infected) and 22_G (EPO_67/Non-infected). These are treatment assignments, not observed disease labels. The source SWIR table has 36 observed G-side cells and no D-side acquisitions at either 19 or 20 DPI, so this panel cannot test D-side registration at these dates.
+2. Compare per-sample crop-origin hypotheses without pooling pixel masks or assuming that leaf1/leaf2/leaf3 are persistent physical leaves. Require a common documented coordinate convention and sample-specific crop-origin evidence before cohort extraction.
 3. Resolve whether the 306/307 discrepancy is a paper dimension typo, a CSV index convention issue or a crop/reframing implementation detail. Preserve the publisher-reported value until evidence supports a correction.
 4. Obtain or validate the exact Spectralon SRS99 reference mask/curve and the per-line calibration axis before calling any output reflectance.
 5. Only after these gates pass, run cohort extraction and construct the pot-date feature table.
