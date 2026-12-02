@@ -10,16 +10,6 @@ on:
       - tests/test_additional_hsi_sample.py
       - tests/test_roi_crop_offset_sensitivity.py
       - .github/workflows/day21-cross-date-roi-validation.yml
-  push:
-    branches: [main]
-    paths:
-      - config/dataset.yaml
-      - scripts/inspect_additional_hsi_sample.py
-      - scripts/audit_roi_crop_offset_sensitivity.py
-      - tests/test_additional_hsi_sample.py
-      - tests/test_roi_crop_offset_sensitivity.py
-      - .github/workflows/day21-cross-date-roi-validation.yml
-
 permissions:
   contents: read
 
@@ -82,6 +72,7 @@ jobs:
           --coordinates-dir data/hsi_reconnaissance/20210331/14_G
           --modality SWIR
           --config config/dataset.yaml
+          --date-folder 20210331
           --output-csv data/hsi_reconnaissance/20210331/14G_candidate_spectra_both_bases.csv
           --output-json data/hsi_reconnaissance/20210331/14G_candidate_spectra_sensitivity.json
       - name: Audit crop candidates under the paper-reported 420x306 shape

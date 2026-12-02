@@ -72,19 +72,37 @@ def compare_candidate_spectra(base0_records, base1_records):
     return comparisons
 
 
+def resolve_acquisition_date(header_path, config, override=None):
+    """Resolve DPI from an explicit date or the actual sample path before primary config fallback."""
+    dpi_map = config["experimental_design"]["acquisition_date_to_dpi"]
+    if override is not None:
+        date_folder = str(override)
+        source = "explicit_cli_override"
+    else:
+        path = Path(header_path)
+        path_candidate = path.parent.parent.name
+        if re.fullmatch(r"\d{8}", path_candidate):
+            date_folder = path_candidate
+            source = "sample_path_parent"
+        else:
+            date_folder = str(config["hsi"]["selected_archive_inventory"]["date_folder"])
+            source = "configured_primary_archive_fallback"
+    if date_folder not in dpi_map:
+        raise ValueError(f"No verified DPI mapping is configured for {date_folder}.")
+    return date_folder, int(dpi_map[date_folder]), source
+
+
 def run_sensitivity_audit(header_path, image_path, coordinates_dir, modality,
-                          config_path, output_csv, output_json):
+                          config_path, output_csv, output_json, date_folder_override=None):
     header_path = Path(header_path)
     image_path = Path(image_path)
     coordinates_dir = Path(coordinates_dir)
     with Path(config_path).open("r", encoding="utf-8") as handle:
         config = yaml.safe_load(handle) or {}
 
-    date_folder = str(config["hsi"]["selected_archive_inventory"]["date_folder"])
-    dpi_map = config["experimental_design"]["acquisition_date_to_dpi"]
-    if date_folder not in dpi_map:
-        raise ValueError(f"No verified DPI mapping is configured for {date_folder}.")
-    dpi = int(dpi_map[date_folder])
+    date_folder, dpi, date_folder_source = resolve_acquisition_date(
+        header_path, config, date_folder_override
+    )
 
     header_report = inspect_envi_header(header_path, image_path)
     expected_bytes = int(header_report["expected_minimum_binary_size_bytes"])
@@ -136,6 +154,7 @@ def run_sensitivity_audit(header_path, image_path, coordinates_dir, modality,
         "modality": modality.upper(),
         "date_folder_yyyymmdd_candidate": date_folder,
         "dpi_candidate": dpi,
+        "date_folder_source": date_folder_source,
         "header_binary_validation": {
             "shape_rows_columns_bands": header_report["shape_rows_columns_bands"],
             "dtype": header_report["dtype"],
@@ -178,10 +197,14 @@ def main():
     parser.add_argument("--config", type=Path, default=Path("config/dataset.yaml"))
     parser.add_argument("--output-csv", type=Path, required=True)
     parser.add_argument("--output-json", type=Path, required=True)
+    parser.add_argument(
+        "--date-folder", default=None,
+        help="Explicit YYYYMMDD acquisition folder; otherwise derive from sample path before primary-config fallback.",
+    )
     args = parser.parse_args()
     report = run_sensitivity_audit(
         args.header, args.image, args.coordinates_dir, args.modality,
-        args.config, args.output_csv, args.output_json
+        args.config, args.output_csv, args.output_json, args.date_folder
     )
     print(json.dumps({
         "sample_id": report["sample_id"],

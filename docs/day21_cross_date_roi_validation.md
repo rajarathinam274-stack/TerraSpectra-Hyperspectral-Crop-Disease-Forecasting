@@ -52,3 +52,8 @@ A local exploratory re-evaluation of the 20210401 real cube found that an explic
 ## Scientific boundaries
 
 The pot-side identifier is useful for comparing spatial coordinate conventions across dates, but it does not prove that leaf1/leaf2/leaf3 are persistent biological identities. Treatment assignment is not observed disease status. No disease classifier, real model metric or forecast is produced by this workflow.
+
+
+## Date-provenance correction
+
+The first successful Day 21 run exposed a metadata-provenance defect in the base-sensitivity report: it read the date from the primary selected-archive configuration (20210401) even when the input header/sample came from 20210331. The extracted binary, header and archive reconciliation were correctly dated 20210331/19 DPI, but the base-sensitivity JSON and CSV carried the primary-config date. The follow-up now derives YYYYMMDD from the nested sample path when present, validates it against the verified date-to-DPI map, and accepts an explicit --date-folder override. The Day 21 workflow passes 20210331 explicitly. The earlier mislabeled sensitivity report must not be used as a dated 19-DPI result; a corrected workflow run is required.
