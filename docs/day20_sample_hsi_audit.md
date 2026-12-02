@@ -76,3 +76,12 @@ The Day 20 artifact now contains:
 - `14G_roi_registration.json`
 - `14G_roi_overlay.png` (ENVI cube)
 - `14G_roi_jpg_overlay.png` (reconstructed JPG with dimension-derived axis mapping)
+
+
+## Candidate spectra sensitivity extraction
+
+The Day 20 workflow now invokes `scripts/audit_roi_base_sensitivity.py` on the extracted 14_G SWIR sample. It calls the repository's existing leaf-ROI extraction routine twice, once with candidate index base 0 and once with candidate index base 1, using the explicitly provisional `source_image`/zero-offset assumption. It writes a long-form CSV containing both candidates and a JSON report with per-leaf spectral correlations and absolute/relative band differences.
+
+The workflow derives the sample's date folder (20210401) and DPI (20) from the verified configuration timetable. These are candidate acquisition metadata, not disease-outcome labels. The script deliberately leaves index base, coordinate frame and crop offsets unselected. Spectra remain dark-current-corrected intensity, not reflectance, because the white-reference file/ROI has not yet been validated.
+
+The outputs are sensitivity evidence for one sample only. They must not be merged into the final pot-date cohort or used for model evaluation until coordinate registration is resolved.
