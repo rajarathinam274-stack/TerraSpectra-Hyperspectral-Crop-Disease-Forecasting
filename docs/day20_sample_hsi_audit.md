@@ -32,8 +32,6 @@ The static Data_description.csv maps pot 14, side G, leaves 1–3 to genotype EP
 
 ## Header and binary validation performed on the extracted sample
 
-Manual header parsing and NumPy memory mapping verified:
-
 | Field | Observed |
 |---|---|
 | Acquisition date/time | 2021-04-01 09:15:52 |
@@ -56,32 +54,43 @@ The three coordinate files contain 2,717, 2,329 and 2,260 unique numeric pixel p
 
 The reconstructed JPG has PIL dimensions 420 × 320 (width × height), hence an array shape of 320 × 420. This is transposed relative to the ENVI cube's 420 × 320 row/column axes; a JPG overlay therefore requires swapped display axes. Do not change cube coordinates because of the JPG orientation.
 
-## Unresolved registration decisions
+## Important correction: coordinate frame
 
-- Both zero-based and one-based coordinate candidates remain within cube bounds; they differ by one pixel. MATLAB R2021a processing makes one-based indexing plausible, but this is not sufficient by itself to finalize the base.
-- The paper reports a reframed SWIR shape of 420 × 306, while the stored header is 420 × 320 and the largest CSV column coordinate is 307. The crop origin/offset and exact frame convention must be resolved before batch extraction.
-- The overlay is sample-level visual evidence, not proof of registration for all 1,175 SWIR images or VNIR/SWIR cross-modal registration.
+The source paper's Methods section states that the hyperspectral images were **reframed to focus on the inoculated area before pixel coordinates were extracted**. It reports reframed SWIR dimensions of 420 × 306, then describes extraction of pixels in the inoculated leaf area and storage of their coordinates in CSV files. Therefore, the coordinate CSVs should currently be treated as **reframed-image coordinates**, not assumed to be source-image coordinates.
 
-The repository workflow Day 20 downloads the prior verified sample artifact (without re-downloading the 1.77 GB archive), runs the repository ENVI header inspector, generates both index-base overlays, and uploads JSON/PNG audit evidence. It deliberately does not set coordinate_base or coordinate_frame automatically.
+Source: [Latchoumane et al. (2025), Data in Brief, DOI 10.1016/j.dib.2025.111404](https://pmc.ncbi.nlm.nih.gov/articles/PMC11919375/), Experimental Design, Materials and Methods §4.3.
 
+This changes the interpretation of the earlier Day 20 overlays and spectra sensitivity output:
+- The source-image/zero-offset extraction in `audit_roi_base_sensitivity.py` is only a baseline sensitivity case.
+- Its successful execution proves that a candidate mapping can be read and extracted; it does not prove that the coordinate frame is correct.
+- The stored cube is 420 × 320, while the paper-reported reframed shape is 420 × 306. The exact crop origin is not published in the paper.
+- The largest second-column CSV coordinate is 307. Under the one-based candidate this maps to 306, one greater than the maximum valid index 305 for a 306-column crop. This one-pixel discrepancy must remain visible in the audit; do not clip or silently discard it.
 
 ## Reconstructed-JPG overlay validation
 
-The Day 20 audit now emits a second overlay on the reconstructed JPG, in addition to the ENVI-cube overlay. The mapping is derived from the actual spatial dimensions: the ENVI cube is 420 rows × 320 columns, while the JPG is 420 pixels wide × 320 pixels high (array shape 320 × 420). Therefore a cube coordinate `(row, column)` is displayed on this transposed JPG at `(x=row, y=column)`. This is a display transform only; it does not change the coordinates used to index the ENVI cube.
+The Day 20 audit emits a second overlay on the reconstructed JPG. The mapping is derived from the actual spatial dimensions: the ENVI cube is 420 rows × 320 columns, while the JPG is 420 pixels wide × 320 pixels high (array shape 320 × 420). Therefore a cube coordinate (row, column) is displayed on this transposed JPG at (x=row, y=column). This is a display transform only; it does not change the coordinates used to index the ENVI cube.
 
-Both zero-based and one-based candidates are retained in both overlays. The candidate masks follow the three visible leaf strips after the axis transform, supporting the cube row/column interpretation for this sample. The one-pixel index-base difference remains unresolved; visual overlap alone is not treated as proof of the correct base. The crop origin and the 420×306 versus 420×320 frame discrepancy also remain unresolved.
-
-The Day 20 artifact now contains:
-- `14G_header_report.json`
-- `14G_roi_registration.json`
-- `14G_roi_overlay.png` (ENVI cube)
-- `14G_roi_jpg_overlay.png` (reconstructed JPG with dimension-derived axis mapping)
-
+Both zero-based and one-based candidates are retained. The candidate masks follow the three visible leaf strips after the axis transform. The one-pixel index-base difference and crop origin remain unresolved. Visual overlap alone is not treated as proof of the correct base or offset.
 
 ## Candidate spectra sensitivity extraction
 
-The Day 20 workflow now invokes `scripts/audit_roi_base_sensitivity.py` on the extracted 14_G SWIR sample. It calls the repository's existing leaf-ROI extraction routine twice, once with candidate index base 0 and once with candidate index base 1, using the explicitly provisional `source_image`/zero-offset assumption. It writes a long-form CSV containing both candidates and a JSON report with per-leaf spectral correlations and absolute/relative band differences.
+The Day 20 workflow invokes `scripts/audit_roi_base_sensitivity.py` on the extracted 14_G SWIR sample. It calls the existing leaf-ROI extractor twice, once with coordinate base 0 and once with base 1, using the explicitly provisional `source_image`/zero-offset assumption. It writes a long-form CSV containing both candidates and a JSON report with per-leaf spectral correlations and absolute/relative band differences.
 
-The workflow derives the sample's date folder (20210401) and DPI (20) from the verified configuration timetable. These are candidate acquisition metadata, not disease-outcome labels. The script deliberately leaves index base, coordinate frame and crop offsets unselected. Spectra remain dark-current-corrected intensity, not reflectance, because the white-reference file/ROI has not yet been validated.
+The output is a source-frame baseline sensitivity diagnostic for one sample. It is not a validated cohort spectra table, reflectance product, disease classifier or forecasting result. Spectra remain dark-current-corrected intensity because the white-reference workflow has not been validated.
 
-The outputs are sensitivity evidence for one sample only. They must not be merged into the final pot-date cohort or used for model evaluation until coordinate registration is resolved.
+## Reframed crop-origin sensitivity audit
+
+The new `scripts/audit_roi_crop_offset_sensitivity.py` evaluates every non-negative row/column crop origin compatible with the configured source and paper-reported reframed shapes, under both coordinate-base candidates. It scores each candidate on the actual cube band nearest 994 nm using the mean ROI intensity minus the intensity in a two-pixel dilated local ring. It reports per-leaf scores, source-cube bounds, and violations of the paper-reported reframed dimensions.
+
+The score is a spatial-alignment heuristic, not a coordinate-convention proof. The script does not select a base, frame or offset. It explicitly preserves the shape-axis assumption and the one-pixel CSV/reframed-dimension discrepancy. The Day 20 workflow uploads both a candidate CSV and JSON report.
+
+An exploratory local check on the reconstructed 994 nm JPG (not the repository's new cube-band workflow) found the highest mean ROI-minus-local-ring contrast among tested valid candidates at coordinate base 1 and column offset 9. This is **provisional sample-level evidence only**. The exact base/offset remains unselected until the cube-band workflow is verified and the mapping is checked across additional samples and acquisition dates.
+
+## Remaining registration gates
+
+- Validate coordinate base and crop origin on multiple pot-side images and dates.
+- Establish whether the paper-reported 420 × 306 shape is stored in rows × columns order; the configuration treats it as that order only for candidate generation.
+- Explain the one-pixel maximum-coordinate discrepancy without clipping.
+- Confirm the same frame and crop rules for VNIR; do not assume they match SWIR.
+- Identify and validate the Spectralon SRS99 white-reference data before calling spectra reflectance.
+- Only then run cohort extraction and build the pot-date table.
