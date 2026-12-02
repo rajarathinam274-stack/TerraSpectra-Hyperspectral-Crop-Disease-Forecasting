@@ -52,7 +52,7 @@ The binary size exactly matches the header-derived payload plus offset. The sens
 
 The three coordinate files contain 2,717, 2,329 and 2,260 unique numeric pixel pairs respectively, with no duplicate pairs in this sample. The paper defines the columns as vertical row (y), then horizontal column (x). Interpreting them in that order produces a visual overlay aligned with the three leaf strips in the ENVI cube at approximately 994 nm.
 
-The reconstructed JPG has PIL dimensions 420 × 320 (width × height), hence an array shape of 320 × 420. This is transposed relative to the ENVI cube's 420 × 320 row/column axes; a JPG overlay therefore requires swapped display axes. Do not change cube coordinates because of the JPG orientation.
+The reconstructed JPG has PIL dimensions 420 × 320 (width × height), hence an array shape of 320 × 420. It is transposed and column-flipped relative to the ENVI cube's 420 × 320 row/column axes. A full-resolution local NumPy check compared the 994.185342 nm cube band with the grayscale JPG over all pixels and small shifts: the best transform was `transpose_flip_columns`, row shift 0, column shift 0, Pearson r = 0.999101; the next transform family (`transpose`) reached r = 0.852935. This is strong sample-level evidence for the display transform `x_JPG = row_cube`, `y_JPG = 319 - column_cube`. Do not change cube coordinates because of the JPG orientation.
 
 ## Important correction: coordinate frame
 
@@ -94,3 +94,19 @@ An earlier exploratory JPG check using a two-pixel ring ranked a different offse
 - Confirm the same frame and crop rules for VNIR; do not assume they match SWIR.
 - Identify and validate the Spectralon SRS99 white-reference data before calling spectra reflectance.
 - Only then run cohort extraction and build the pot-date table.
+
+
+## Candidate SRS99 white-reference region
+
+The source paper states that each sample was imaged beside a certified SRS99 Spectralon reflectance standard and that reflectance was calculated from dark-current-corrected sample intensity divided by the standard intensity per line (Methods §4.1). The 14_G reconstructed image contains a large, bright, spatially uniform rectangular panel at the bottom of the ENVI cube image. This is a plausible candidate for the in-frame SRS99 standard, but it has not yet been independently identified from a calibration mask or across other images.
+
+A manual NumPy BIL spot-check of the real 14_G binary at the band nearest 994 nm found:
+- Candidate interior patch: cube rows 375:405, columns 60:250 (zero-based, half-open).
+- 5,700 pixels in that patch.
+- Median intensity at 994.185342 nm: 1,360 (dark-current-corrected intensity).
+- Median per-band spatial coefficient of variation across the 256 bands: 6.56%.
+- A separate black-background patch had median 994 nm intensity 126.
+
+A larger candidate patch (rows 370:410, columns 30:270) contained 9,600 pixels and had median 994 nm intensity 1,352. These are exploratory uniformity statistics, not proof that the patch is the SRS99 standard or a certified reflectance curve.
+
+The paper's phrase "per line" has not yet been mapped unambiguously to ENVI rows versus columns. The exact standard mask, per-line aggregation axis, and any manufacturer certificate correction must be validated before reflectance calibration. Until then, all extracted spectra remain dark-current-corrected intensity.
