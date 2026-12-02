@@ -51,22 +51,113 @@ def compare_jpg_spatial_axes(jpg_size_width_height, cube_shape_rows_columns):
     }
 
 
-def cube_yx_to_jpg_xy(coordinates_yx, jpg_size_width_height, cube_shape_rows_columns):
-    """Map ENVI cube (row, column) coordinates to displayed JPG (x, y) coordinates."""
+def estimate_jpg_cube_transform(cube_band, jpg_gray, max_shift=2, ignore_value=None):
+    """Estimate transpose/flip and small translation by pixelwise Pearson correlation."""
+    cube = np.asarray(cube_band, dtype=np.float64)
+    jpg = np.asarray(jpg_gray, dtype=np.float64)
+    if cube.ndim != 2 or jpg.ndim != 2:
+        raise ValueError("cube_band and jpg_gray must both be 2D arrays.")
+    if jpg.T.shape != cube.shape:
+        raise ValueError(
+            f"Transposed JPG shape {jpg.T.shape} does not match cube band shape {cube.shape}."
+        )
+    max_shift = int(max_shift)
+    if max_shift < 0:
+        raise ValueError("max_shift must be non-negative.")
+
+    transposed = jpg.T
+    transforms = {
+        "transpose": transposed,
+        "transpose_flip_rows": transposed[::-1, :],
+        "transpose_flip_columns": transposed[:, ::-1],
+        "transpose_flip_both": transposed[::-1, ::-1],
+    }
+    transform_scores = []
+    for name, candidate in transforms.items():
+        best = None
+        for row_shift in range(-max_shift, max_shift + 1):
+            for column_shift in range(-max_shift, max_shift + 1):
+                r0 = max(0, row_shift)
+                r1 = min(cube.shape[0], candidate.shape[0] + row_shift)
+                c0 = max(0, column_shift)
+                c1 = min(cube.shape[1], candidate.shape[1] + column_shift)
+                if r1 <= r0 or c1 <= c0:
+                    continue
+                a = cube[r0:r1, c0:c1]
+                b = candidate[
+                    r0 - row_shift:r1 - row_shift,
+                    c0 - column_shift:c1 - column_shift,
+                ]
+                valid = np.isfinite(a) & np.isfinite(b)
+                if ignore_value is not None:
+                    valid &= a != float(ignore_value)
+                count = int(valid.sum())
+                if count < 1000:
+                    continue
+                av = a[valid]
+                bv = b[valid]
+                if np.std(av) == 0 or np.std(bv) == 0:
+                    continue
+                correlation = float(np.corrcoef(av, bv)[0, 1])
+                score = {
+                    "transform": name,
+                    "row_shift": int(row_shift),
+                    "column_shift": int(column_shift),
+                    "pearson_r": correlation,
+                    "valid_pixel_count": count,
+                }
+                if best is None or score["pearson_r"] > best["pearson_r"]:
+                    best = score
+        if best is not None:
+            transform_scores.append(best)
+
+    transform_scores.sort(key=lambda item: item["pearson_r"], reverse=True)
+    if not transform_scores:
+        raise ValueError("Could not estimate a valid cube/JPG spatial transform.")
+    best = transform_scores[0]
+    runner_up = transform_scores[1] if len(transform_scores) > 1 else None
+    return {
+        "best_transform": best["transform"],
+        "best_row_shift": best["row_shift"],
+        "best_column_shift": best["column_shift"],
+        "best_pearson_r": best["pearson_r"],
+        "runner_up_transform": None if runner_up is None else runner_up["transform"],
+        "runner_up_pearson_r": None if runner_up is None else runner_up["pearson_r"],
+        "correlation_margin": None if runner_up is None else best["pearson_r"] - runner_up["pearson_r"],
+        "valid_pixel_count": best["valid_pixel_count"],
+        "search_max_shift_pixels": max_shift,
+        "transform_scores": transform_scores,
+        "automatic_scope": "JPG display orientation only; not ROI base or crop-origin selection",
+    }
+
+
+def cube_yx_to_jpg_xy(coordinates_yx, jpg_size_width_height, cube_shape_rows_columns,
+                      transform="transpose", row_shift=0, column_shift=0):
+    """Map ENVI cube (row, column) coordinates to JPG (x, y) using an estimated transform."""
     coords = np.asarray(coordinates_yx, dtype=np.int64)
     if coords.ndim != 2 or coords.shape[1] != 2:
         raise ValueError("coordinates_yx must be an N x 2 array.")
     width, height = map(int, jpg_size_width_height)
     rows, columns = map(int, cube_shape_rows_columns[:2])
     jpg_array_shape = (height, width)
-    if jpg_array_shape == (rows, columns):
-        xy = np.column_stack((coords[:, 1], coords[:, 0]))
-    elif jpg_array_shape == (columns, rows):
-        xy = np.column_stack((coords[:, 0], coords[:, 1]))
-    else:
+    if jpg_array_shape != (columns, rows):
         raise ValueError(
-            f"JPG array shape {jpg_array_shape} is incompatible with cube spatial shape {(rows, columns)}."
+            f"JPG array shape {jpg_array_shape} is incompatible with transposed cube spatial shape {(columns, rows)}."
         )
+    r = coords[:, 0]
+    c = coords[:, 1]
+    dr = int(row_shift)
+    dc = int(column_shift)
+    if transform == "transpose":
+        xy = np.column_stack((c - dc, r - dr))
+    elif transform == "transpose_flip_rows":
+        xy = np.column_stack((width - 1 - r + dr, c - dc))
+    elif transform == "transpose_flip_columns":
+        xy = np.column_stack((r - dr, height - 1 - c + dc))
+    elif transform == "transpose_flip_both":
+        xy = np.column_stack((width - 1 - r + dr, height - 1 - c + dc))
+    else:
+        raise ValueError(f"Unsupported transposed JPG transform: {transform}")
     inside = (
         (xy[:, 0] >= 0) & (xy[:, 0] < width)
         & (xy[:, 1] >= 0) & (xy[:, 1] < height)
@@ -114,12 +205,19 @@ def audit_sample(header_path, image_path, coordinates_dir, modality, config_path
             candidate_reports[str(base)].append(candidate)
             coordinates_by_base[str(base)].append((leaf_id, coords))
     jpg_path = header_path.with_suffix(".jpg")
-    jpg_orientation, jpg_array, jpg_size = None, None, None
+    jpg_orientation, jpg_array, jpg_gray, jpg_size = None, None, None, None
+    jpg_transform_report = None
     if jpg_path.is_file():
         with Image.open(jpg_path) as jpg:
             jpg_orientation = compare_jpg_spatial_axes(jpg.size, cube_shape)
             jpg_size = jpg.size
             jpg_array = np.asarray(jpg.convert("RGB"))
+            jpg_gray = np.asarray(jpg.convert("L"))
+        ignore_raw = (header_report.get("metadata") or {}).get("data ignore value")
+        ignore_value = None if ignore_raw is None else float(ignore_raw)
+        jpg_transform_report = estimate_jpg_cube_transform(
+            band, jpg_gray, max_shift=2, ignore_value=ignore_value
+        )
 
     profile = config.get("hsi", {}).get("sensor_profiles", {}).get(modality.upper(), {})
     reframed_shape = profile.get("paper_reported_reframed_shape")
@@ -150,7 +248,12 @@ def audit_sample(header_path, image_path, coordinates_dir, modality, config_path
         for ax, base in zip(jpg_axes, (0, 1)):
             ax.imshow(jpg_array)
             for leaf_id, coords in coordinates_by_base[str(base)]:
-                xy = cube_yx_to_jpg_xy(coords, jpg_size, cube_shape)
+                xy = cube_yx_to_jpg_xy(
+                    coords, jpg_size, cube_shape,
+                    transform=jpg_transform_report["best_transform"],
+                    row_shift=jpg_transform_report["best_row_shift"],
+                    column_shift=jpg_transform_report["best_column_shift"],
+                )
                 ax.scatter(xy[:, 0], xy[:, 1], s=0.25, label=leaf_id)
             ax.set_xlim(0, jpg_width - 1)
             ax.set_ylim(jpg_height - 1, 0)
@@ -180,14 +283,18 @@ def audit_sample(header_path, image_path, coordinates_dir, modality, config_path
         "coordinate_base_candidates": candidate_reports,
         "all_candidate_coordinates_within_cube": all_in_bounds,
         "jpg_orientation": jpg_orientation,
+        "jpg_orientation_transform_estimate": jpg_transform_report,
         "paper_reported_reframed_shape_rows_columns": reframed_shape,
         "cube_minus_paper_reframed_shape": crop_difference,
         "overlay_path": str(output_overlay),
         "jpg_overlay_path": None if jpg_overlay_path is None else str(jpg_overlay_path),
-        "jpg_overlay_coordinate_transform": (
-            "ENVI cube (row,column) mapped to JPG (x,y) by spatial-dimension comparison; "
-            "axes are swapped only for a transposed JPG."
-        ) if jpg_overlay_path is not None else None,
+        "jpg_overlay_coordinate_transform": ({
+            "transform": jpg_transform_report["best_transform"],
+            "row_shift": jpg_transform_report["best_row_shift"],
+            "column_shift": jpg_transform_report["best_column_shift"],
+            "pearson_r": jpg_transform_report["best_pearson_r"],
+            "formula": "estimated transpose/flip mapping from cube 994 nm band to reconstructed JPG; see jpg_orientation_transform_estimate",
+        }) if jpg_overlay_path is not None and jpg_transform_report is not None else None,
         "coordinate_base_decision": "not_automatically_selected",
         "coordinate_frame_decision": "not_automatically_selected",
         "manual_review_required": True,
@@ -195,8 +302,8 @@ def audit_sample(header_path, image_path, coordinates_dir, modality, config_path
             "CSV columns are interpreted as vertical row y then horizontal column x, consistent with the dataset paper.",
             "Both zero-based and one-based candidates are reported; a one-pixel shift can leave both candidates within bounds.",
             "The overlay is drawn on ENVI cube row/column axes, not on the reconstructed JPG.",
-            "If the JPG array axes are transposed relative to the cube, swap axes for JPG visualization only; do not change cube ROI coordinates on that basis.",
-            "The JPG overlay is a separate visualization of the same candidate cube coordinates; it does not independently establish index base or crop offsets.",
+            "Estimate JPG transpose/flip orientation from pixelwise correlation between the selected ENVI band and reconstructed JPG; apply that transform only for display, never to cube ROI coordinates.",
+            "The JPG transform is sample-level spatial display evidence; it does not independently establish coordinate index base or reframed-image crop offsets.",
             "The paper-reported reframed dimensions may differ from stored cube dimensions. Confirm crop origin/offset and pixel-index base before cohort extraction.",
         ],
         "scientific_scope": "Header/binary structure and candidate coordinate alignment for one SWIR sample only; not full-dataset ROI validation, reflectance calibration, disease-label validation or model evaluation.",
