@@ -7,11 +7,19 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 import yaml
-from scripts.audit_hsi_archive_counts import parse_swir_count_table, reconcile_archive_counts
-from scripts.inspect_selected_hsi_archive import (
-    download_and_verify, extract_selected_sample, fetch_dataset_metadata,
-    find_file_record, inventory_zip, selected_sample,
-)
+try:
+    from .audit_hsi_archive_counts import parse_swir_count_table, reconcile_archive_counts
+    from .inspect_selected_hsi_archive import (
+        download_and_verify, extract_selected_sample, fetch_dataset_metadata,
+        find_file_record, inventory_zip, selected_sample,
+    )
+except ImportError:
+    # Support both package imports in tests and direct execution as a script.
+    from audit_hsi_archive_counts import parse_swir_count_table, reconcile_archive_counts
+    from inspect_selected_hsi_archive import (
+        download_and_verify, extract_selected_sample, fetch_dataset_metadata,
+        find_file_record, inventory_zip, selected_sample,
+    )
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "dataset.yaml"
 
