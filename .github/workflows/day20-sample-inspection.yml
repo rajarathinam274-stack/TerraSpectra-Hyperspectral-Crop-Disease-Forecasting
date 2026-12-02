@@ -124,6 +124,8 @@ jobs:
           --modality SWIR
           --config config/dataset.yaml
           --target-wavelength-nm 994
+          --inner-dilation-iterations 5
+          --outer-dilation-iterations 18
           --output-csv data/hsi_inventory/14G_crop_offset_candidates.csv
           --output-json data/hsi_inventory/14G_crop_offset_sensitivity.json
       - name: Upload header, ROI and candidate spectra audit
