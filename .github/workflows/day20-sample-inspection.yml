@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - scripts/audit_roi_registration.py
+      - scripts/hsi_io.py
+      - scripts/extract_leaf_spectra.py
       - tests/test_roi_registration_audit.py
       - scripts/audit_roi_base_sensitivity.py
       - tests/test_roi_base_sensitivity.py
