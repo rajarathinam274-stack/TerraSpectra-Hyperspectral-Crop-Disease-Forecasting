@@ -25,7 +25,6 @@ def test_offset_sweep_ranks_true_bright_roi_mapping_first():
         [[r + 1, c + 1] for r in range(5, 9) for c in range(1, 7)],
         dtype=np.int64,
     )
-    # One-based coordinates with a source-column crop offset of 7 map to this bright ROI.
     mapped = raw_coordinates - 1 + np.array([0, 7])
     image[mapped[:, 0], mapped[:, 1]] = 100.0
     result = rank_candidate_mappings(
@@ -35,11 +34,15 @@ def test_offset_sweep_ranks_true_bright_roi_mapping_first():
         row_offsets=[0],
         column_offsets=range(11),
         coordinate_bases=(1,),
-        dilation_iterations=1,
+        inner_dilation_iterations=1,
+        outer_dilation_iterations=2,
     )
     ranked = sorted(
-        [item for item in result if item["source_bounds_valid"]],
-        key=lambda item: item["mean_leaf_roi_minus_ring_intensity"],
+        [item for item in result if item["candidate_valid"]],
+        key=lambda item: (
+            item["minimum_leaf_roi_minus_ring_intensity"],
+            item["mean_leaf_roi_minus_ring_intensity"],
+        ),
         reverse=True,
     )
     assert ranked[0]["column_offset_candidate"] == 7
@@ -50,9 +53,11 @@ def test_out_of_bounds_candidates_are_not_scored_as_valid():
     image = np.zeros((5, 5), dtype=np.float32)
     coords = np.array([[1, 1], [2, 6]], dtype=np.int64)
     result = score_roi_candidate(
-        image, {"leaf1": coords}, (5, 5), 1, 0, 0
+        image, {"leaf1": coords}, (5, 5), 1, 0, 0,
+        inner_dilation_iterations=1, outer_dilation_iterations=2,
     )
     assert result["source_bounds_valid"] is False
+    assert result["candidate_valid"] is False
     assert result["mean_leaf_roi_minus_ring_intensity"] is None
 
 
@@ -60,8 +65,23 @@ def test_reframed_bounds_violations_are_reported_not_silently_dropped():
     image = np.ones((10, 12), dtype=np.float32)
     coords = np.array([[1, 1], [2, 11]], dtype=np.int64)
     result = score_roi_candidate(
-        image, {"leaf1": coords}, (10, 10), 1, 0, 0
+        image, {"leaf1": coords}, (10, 10), 1, 0, 0,
+        inner_dilation_iterations=1, outer_dilation_iterations=2,
     )
     assert result["source_bounds_valid"] is True
+    assert result["candidate_valid"] is True
     assert result["reframed_bounds_violation_count"] == 1
     assert result["automatic_selection"] == "not_performed"
+
+
+def test_invalid_roi_pixels_are_not_silently_dropped():
+    image = np.ones((8, 8), dtype=np.float32)
+    image[0, 0] = np.nan
+    coords = np.array([[1, 1], [2, 2]], dtype=np.int64)
+    result = score_roi_candidate(
+        image, {"leaf1": coords}, (8, 8), 1, 0, 0,
+        inner_dilation_iterations=1, outer_dilation_iterations=2,
+    )
+    assert result["source_bounds_valid"] is True
+    assert result["data_valid"] is False
+    assert result["candidate_valid"] is False
