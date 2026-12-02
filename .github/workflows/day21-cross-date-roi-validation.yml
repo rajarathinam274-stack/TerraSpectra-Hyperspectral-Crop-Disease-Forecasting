@@ -40,6 +40,11 @@ jobs:
           python-version-file: .python-version
       - name: Install project dependencies
         run: python -m pip install -r requirements.txt
+      - name: Record pinned cross-date audit hypotheses
+        run: |
+          echo "Archive: 20210331.zip (19 DPI), sample 14_G"
+          echo "Published reframed shape: 420x306"
+          echo "Exploratory candidate shape: 420x307 (not publisher-reported)"
       - name: Download and verify annotation metadata
         run: python scripts/download_metadata.py
       - name: Test additional archive selection and ROI shape hypotheses
