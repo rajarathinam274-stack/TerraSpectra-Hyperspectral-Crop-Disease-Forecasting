@@ -80,11 +80,11 @@ The output is a source-frame baseline sensitivity diagnostic for one sample. It 
 
 ## Reframed crop-origin sensitivity audit
 
-The new `scripts/audit_roi_crop_offset_sensitivity.py` evaluates every non-negative row/column crop origin compatible with the configured source and paper-reported reframed shapes, under both coordinate-base candidates. It scores each candidate on the actual cube band nearest 994 nm using the mean ROI intensity minus the intensity in a two-pixel dilated local ring. It reports per-leaf scores, source-cube bounds, and violations of the paper-reported reframed dimensions.
+The new `scripts/audit_roi_crop_offset_sensitivity.py` evaluates every non-negative row/column crop origin compatible with the configured source and paper-reported reframed shapes, under both coordinate-base candidates. It masks the ENVI data-ignore value, then scores each candidate on the actual cube band nearest 994 nm using per-leaf ROI intensity minus an annular background region between 5- and 18-iteration dilations. Candidates are ranked by worst-leaf contrast first, then mean contrast, so one bright leaf cannot dominate the score. It reports per-leaf finite-pixel counts, source-cube bounds, and violations of the paper-reported reframed dimensions.
 
-The score is a spatial-alignment heuristic, not a coordinate-convention proof. The script does not select a base, frame or offset. It explicitly preserves the shape-axis assumption and the one-pixel CSV/reframed-dimension discrepancy. The Day 20 workflow uploads both a candidate CSV and JSON report.
+The score is a spatial-alignment heuristic, not a coordinate-convention proof. The script does not select a base, frame or offset. It explicitly preserves the shape-axis assumption and the one-pixel CSV/reframed-dimension discrepancy. ROI pixels containing the ENVI data-ignore value invalidate that candidate rather than being silently dropped. The Day 20 workflow uploads both a candidate CSV and JSON report.
 
-An exploratory local check on the reconstructed 994 nm JPG (not the repository's new cube-band workflow) found the highest mean ROI-minus-local-ring contrast among tested valid candidates at coordinate base 1 and column offset 9. This is **provisional sample-level evidence only**. The exact base/offset remains unselected until the cube-band workflow is verified and the mapping is checked across additional samples and acquisition dates.
+An earlier exploratory JPG check using a two-pixel ring ranked a different offset than wider background annuli, demonstrating that the score is sensitive to how the local background is defined. That JPG result is not used to select a mapping. The new cube-band audit uses a fixed 5–18-pixel annulus and worst-leaf-first ranking; its CI artifact is the next verification gate. Even a stable top-ranked candidate remains provisional for this one sample until checked on additional pot-side images and dates.
 
 ## Remaining registration gates
 
