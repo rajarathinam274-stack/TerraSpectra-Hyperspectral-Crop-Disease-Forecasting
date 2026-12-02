@@ -1,8 +1,9 @@
-"""Audit candidate reframed-image ROI crop offsets against the real SWIR cube.
+"""Audit candidate reframed-image ROI crop offsets against a real ENVI cube.
 
 The source paper states that images were reframed before pixel-coordinate extraction.
-This script ranks candidate index-base/crop-offset combinations by local contrast
-at a documented SWIR visualization band. It never selects a coordinate convention.
+This script ranks candidate index-base/crop-offset combinations using an annular
+background contrast around each ROI on a documented SWIR visualization band. It
+never selects a coordinate convention.
 """
 from __future__ import annotations
 
@@ -29,6 +30,8 @@ def derive_offset_candidates(cube_shape, reframed_shape):
     crop_dims = tuple(int(v) for v in reframed_shape[:2])
     if len(cube_dims) != 2 or len(crop_dims) != 2:
         raise ValueError("Cube and reframed shapes must each contain rows and columns.")
+    if any(value <= 0 for value in cube_dims + crop_dims):
+        raise ValueError("Cube and reframed dimensions must be positive.")
     differences = tuple(cube_dims[i] - crop_dims[i] for i in range(2))
     if any(value < 0 for value in differences):
         raise ValueError(
@@ -39,17 +42,26 @@ def derive_offset_candidates(cube_shape, reframed_shape):
 
 def score_roi_candidate(image_band, coordinates_by_leaf, reframed_shape,
                         coordinate_base, row_offset, column_offset,
-                        dilation_iterations=2):
-    """Score one candidate mapping using ROI-minus-local-ring intensity per leaf."""
+                        inner_dilation_iterations=5,
+                        outer_dilation_iterations=18):
+    """Score one mapping using ROI intensity minus a surrounding annular background."""
     image = np.asarray(image_band, dtype=np.float64)
-    if int(dilation_iterations) < 1:
-        raise ValueError("dilation_iterations must be at least 1.")
+    inner = int(inner_dilation_iterations)
+    outer = int(outer_dilation_iterations)
+    if inner < 0 or outer <= inner:
+        raise ValueError("Require 0 <= inner_dilation_iterations < outer_dilation_iterations.")
     if image.ndim != 2:
         raise ValueError("image_band must be a 2D rows-by-columns array.")
+    if coordinate_base not in (0, 1):
+        raise ValueError("coordinate_base must be 0 or 1.")
+    if not coordinates_by_leaf:
+        raise ValueError("At least one leaf coordinate set is required.")
+
     rows, columns = image.shape
     crop_rows, crop_columns = map(int, reframed_shape)
     leaf_results = []
     source_bounds_valid = True
+    data_valid = True
     reframed_bounds_violations = 0
 
     for leaf_id in sorted(coordinates_by_leaf):
@@ -72,11 +84,16 @@ def score_roi_candidate(image_band, coordinates_by_leaf, reframed_shape,
         )
         if not np.all(source_inside):
             source_bounds_valid = False
+            data_valid = False
             leaf_results.append({
                 "leaf_id": leaf_id,
                 "unique_roi_pixels": int(len(raw)),
                 "source_out_of_bounds_pixels": int((~source_inside).sum()),
                 "reframed_out_of_bounds_pixels": crop_violations,
+                "roi_finite_pixel_count": 0,
+                "roi_invalid_pixel_count": int(len(raw)),
+                "local_ring_finite_pixel_count": 0,
+                "local_ring_total_pixel_count": 0,
                 "roi_mean_intensity": None,
                 "local_ring_mean_intensity": None,
                 "roi_minus_ring_contrast": None,
@@ -85,18 +102,29 @@ def score_roi_candidate(image_band, coordinates_by_leaf, reframed_shape,
 
         mask = np.zeros((rows, columns), dtype=bool)
         mask[mapped[:, 0], mapped[:, 1]] = True
-        ring = binary_dilation(mask, iterations=int(dilation_iterations)) & ~mask
+        inner_dilated = binary_dilation(mask, iterations=inner)
+        outer_dilated = binary_dilation(mask, iterations=outer)
+        ring = outer_dilated & ~inner_dilated
+
         roi_values = image[mask]
         ring_values = image[ring]
-        roi_values = roi_values[np.isfinite(roi_values)]
-        ring_values = ring_values[np.isfinite(ring_values)]
-        if not len(roi_values) or not len(ring_values):
-            source_bounds_valid = False
+        roi_finite = np.isfinite(roi_values)
+        ring_finite = np.isfinite(ring_values)
+        roi_finite_count = int(roi_finite.sum())
+        roi_invalid_count = int((~roi_finite).sum())
+        ring_finite_count = int(ring_finite.sum())
+
+        if roi_invalid_count or not ring_finite_count:
+            data_valid = False
             leaf_results.append({
                 "leaf_id": leaf_id,
                 "unique_roi_pixels": int(mask.sum()),
                 "source_out_of_bounds_pixels": 0,
                 "reframed_out_of_bounds_pixels": crop_violations,
+                "roi_finite_pixel_count": roi_finite_count,
+                "roi_invalid_pixel_count": roi_invalid_count,
+                "local_ring_finite_pixel_count": ring_finite_count,
+                "local_ring_total_pixel_count": int(ring.size),
                 "roi_mean_intensity": None,
                 "local_ring_mean_intensity": None,
                 "roi_minus_ring_contrast": None,
@@ -104,12 +132,16 @@ def score_roi_candidate(image_band, coordinates_by_leaf, reframed_shape,
             continue
 
         roi_mean = float(np.mean(roi_values))
-        ring_mean = float(np.mean(ring_values))
+        ring_mean = float(np.mean(ring_values[ring_finite]))
         leaf_results.append({
             "leaf_id": leaf_id,
             "unique_roi_pixels": int(mask.sum()),
             "source_out_of_bounds_pixels": 0,
             "reframed_out_of_bounds_pixels": crop_violations,
+            "roi_finite_pixel_count": roi_finite_count,
+            "roi_invalid_pixel_count": roi_invalid_count,
+            "local_ring_finite_pixel_count": ring_finite_count,
+            "local_ring_total_pixel_count": int(ring.size),
             "roi_mean_intensity": roi_mean,
             "local_ring_mean_intensity": ring_mean,
             "roi_minus_ring_contrast": roi_mean - ring_mean,
@@ -120,21 +152,26 @@ def score_roi_candidate(image_band, coordinates_by_leaf, reframed_shape,
         for item in leaf_results
         if item["roi_minus_ring_contrast"] is not None
     ]
-    valid = source_bounds_valid and len(contrasts) == len(coordinates_by_leaf)
+    candidate_valid = (
+        source_bounds_valid and data_valid
+        and len(contrasts) == len(coordinates_by_leaf)
+    )
     return {
         "coordinate_base_candidate": int(coordinate_base),
         "row_offset_candidate": int(row_offset),
         "column_offset_candidate": int(column_offset),
-        "source_bounds_valid": bool(valid),
+        "source_bounds_valid": bool(source_bounds_valid),
+        "data_valid": bool(data_valid),
+        "candidate_valid": bool(candidate_valid),
         "reframed_bounds_violation_count": int(reframed_bounds_violations),
         "mean_leaf_roi_minus_ring_intensity": (
-            float(np.mean(contrasts)) if valid else None
+            float(np.mean(contrasts)) if candidate_valid else None
         ),
         "minimum_leaf_roi_minus_ring_intensity": (
-            float(np.min(contrasts)) if valid else None
+            float(np.min(contrasts)) if candidate_valid else None
         ),
         "all_leaf_contrasts_positive": (
-            bool(all(value > 0 for value in contrasts)) if valid else False
+            bool(all(value > 0 for value in contrasts)) if candidate_valid else False
         ),
         "leaf_results": leaf_results,
         "automatic_selection": "not_performed",
@@ -143,19 +180,24 @@ def score_roi_candidate(image_band, coordinates_by_leaf, reframed_shape,
 
 def rank_candidate_mappings(image_band, coordinates_by_leaf, reframed_shape,
                             row_offsets, column_offsets, coordinate_bases=(0, 1),
-                            dilation_iterations=2):
-    """Evaluate and rank all valid base/offset candidates without choosing one."""
+                            inner_dilation_iterations=5,
+                            outer_dilation_iterations=18):
+    """Rank valid candidates by worst-leaf contrast, then mean contrast."""
     results = []
     for base in coordinate_bases:
         for row_offset in row_offsets:
             for column_offset in column_offsets:
                 results.append(score_roi_candidate(
                     image_band, coordinates_by_leaf, reframed_shape,
-                    base, row_offset, column_offset, dilation_iterations
+                    base, row_offset, column_offset,
+                    inner_dilation_iterations, outer_dilation_iterations
                 ))
-    valid = [item for item in results if item["source_bounds_valid"]]
+    valid = [item for item in results if item["candidate_valid"]]
     valid.sort(
-        key=lambda item: item["mean_leaf_roi_minus_ring_intensity"],
+        key=lambda item: (
+            item["minimum_leaf_roi_minus_ring_intensity"],
+            item["mean_leaf_roi_minus_ring_intensity"],
+        ),
         reverse=True,
     )
     for rank, item in enumerate(valid, start=1):
@@ -167,7 +209,9 @@ def rank_candidate_mappings(image_band, coordinates_by_leaf, reframed_shape,
 
 def run_crop_offset_audit(header_path, image_path, coordinates_dir, modality,
                           config_path, output_csv, output_json,
-                          target_wavelength_nm=994.0, dilation_iterations=2):
+                          target_wavelength_nm=994.0,
+                          inner_dilation_iterations=5,
+                          outer_dilation_iterations=18):
     header_path = Path(header_path)
     image_path = Path(image_path)
     coordinates_dir = Path(coordinates_dir)
@@ -195,11 +239,23 @@ def run_crop_offset_audit(header_path, image_path, coordinates_dir, modality,
     band_index = int(np.argmin(np.abs(wavelengths - float(target_wavelength_nm))))
     actual_wavelength = float(wavelengths[band_index])
 
-    spy_image, cube = open_envi_memmap(header_path, image_path, interleave="bip")
+    _, cube = open_envi_memmap(header_path, image_path, interleave="bip")
     cube_shape = tuple(int(value) for value in cube.shape)
     if list(cube_shape) != header_report["shape_rows_columns_bands"]:
         raise ValueError("Opened cube shape differs from the inspected ENVI header.")
     image_band = np.asarray(cube[:, :, band_index], dtype=np.float32)
+
+    metadata = header_report.get("metadata") or {}
+    ignore_value = metadata.get("data ignore value")
+    ignored_pixel_count = 0
+    if ignore_value is not None:
+        try:
+            ignore_value = float(ignore_value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Unparseable ENVI data ignore value: {ignore_value!r}") from exc
+        ignored = image_band == ignore_value
+        ignored_pixel_count = int(ignored.sum())
+        image_band[ignored] = np.nan
 
     coordinate_files = sorted(
         coordinates_dir.glob(f"{header_path.stem}_leaf*.csv")
@@ -211,7 +267,6 @@ def run_crop_offset_audit(header_path, image_path, coordinates_dir, modality,
     parse_audits = {}
     for path in coordinate_files:
         leaf_id = path.stem.removeprefix(f"{header_path.stem}_")
-        # Base 0 here preserves the raw integer coordinate values for candidate testing.
         coordinates, audit = load_leaf_coordinates(path, coordinate_base=0)
         coordinates_by_leaf[leaf_id] = coordinates
         parse_audits[leaf_id] = audit
@@ -226,7 +281,8 @@ def run_crop_offset_audit(header_path, image_path, coordinates_dir, modality,
         row_offsets,
         column_offsets,
         coordinate_bases=(0, 1),
-        dilation_iterations=dilation_iterations,
+        inner_dilation_iterations=inner_dilation_iterations,
+        outer_dilation_iterations=outer_dilation_iterations,
     )
 
     output_csv = Path(output_csv)
@@ -243,6 +299,8 @@ def run_crop_offset_audit(header_path, image_path, coordinates_dir, modality,
                 "column_offset_candidate": candidate["column_offset_candidate"],
                 "contrast_rank": candidate["contrast_rank"],
                 "source_bounds_valid": candidate["source_bounds_valid"],
+                "data_valid": candidate["data_valid"],
+                "candidate_valid": candidate["candidate_valid"],
                 "reframed_bounds_violation_count": candidate["reframed_bounds_violation_count"],
                 **leaf,
             })
@@ -262,6 +320,9 @@ def run_crop_offset_audit(header_path, image_path, coordinates_dir, modality,
         "target_wavelength_nm": float(target_wavelength_nm),
         "selected_band_index": band_index,
         "actual_band_wavelength_nm": actual_wavelength,
+        "data_ignore_value": ignore_value,
+        "ignored_pixel_count_in_selected_band": ignored_pixel_count,
+        "selected_band_finite_fraction_after_ignore_mask": float(np.isfinite(image_band).mean()),
         "spectra_domain": "dark_current_corrected_intensity_visualization_band",
         "coordinate_files": [path.name for path in coordinate_files],
         "coordinate_parse_audits": parse_audits,
@@ -270,14 +331,20 @@ def run_crop_offset_audit(header_path, image_path, coordinates_dir, modality,
             "column_offsets": list(column_offsets),
             "coordinate_bases": [0, 1],
         },
+        "background_annulus": {
+            "inner_dilation_iterations": int(inner_dilation_iterations),
+            "outer_dilation_iterations": int(outer_dilation_iterations),
+            "score": "per_leaf_mean_ROI_intensity_minus_annular_background_mean",
+            "ranking": "minimum_leaf_contrast_then_mean_leaf_contrast",
+        },
         "candidates": candidates,
         "coordinate_base_decision": "not_selected",
         "coordinate_frame_decision": "reframed_image_candidate_based_on_paper_method",
         "crop_offset_decision": "not_selected",
         "ranking_interpretation": (
-            "Higher ROI-minus-local-ring intensity contrast indicates better spatial "
-            "alignment with bright leaf tissue in this visualization band. This is a "
-            "sample-level heuristic, not proof of coordinate convention or cohort-wide registration."
+            "Higher worst-leaf ROI-minus-annular-background contrast indicates better "
+            "spatial alignment in this visualization band. The ranking is a sample-level "
+            "heuristic, not proof of coordinate convention or cohort-wide registration."
         ),
         "scientific_scope": (
             "One real SWIR pot-side sample only. No coordinate base or crop offset is "
@@ -299,14 +366,16 @@ def main():
     parser.add_argument("--output-csv", type=Path, required=True)
     parser.add_argument("--output-json", type=Path, required=True)
     parser.add_argument("--target-wavelength-nm", type=float, default=994.0)
-    parser.add_argument("--dilation-iterations", type=int, default=2)
+    parser.add_argument("--inner-dilation-iterations", type=int, default=5)
+    parser.add_argument("--outer-dilation-iterations", type=int, default=18)
     args = parser.parse_args()
     report = run_crop_offset_audit(
         args.header, args.image, args.coordinates_dir, args.modality,
         args.config, args.output_csv, args.output_json,
-        args.target_wavelength_nm, args.dilation_iterations
+        args.target_wavelength_nm, args.inner_dilation_iterations,
+        args.outer_dilation_iterations
     )
-    valid = [item for item in report["candidates"] if item["source_bounds_valid"]]
+    valid = [item for item in report["candidates"] if item["candidate_valid"]]
     print(json.dumps({
         "sample_id": report["sample_id"],
         "candidate_count": len(report["candidates"]),
