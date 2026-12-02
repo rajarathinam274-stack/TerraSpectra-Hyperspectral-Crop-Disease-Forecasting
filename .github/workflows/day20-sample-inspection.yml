@@ -115,7 +115,7 @@ jobs:
           --config config/dataset.yaml
           --output-csv data/hsi_inventory/14G_candidate_spectra_both_bases.csv
           --output-json data/hsi_inventory/14G_candidate_spectra_sensitivity.json
-      - name: Rank reframed-image crop-origin candidates on the 994 nm cube band
+      - name: Rank reframed-image crop-origin candidates on the paper-reported 420x306 shape
         run: >-
           python scripts/audit_roi_crop_offset_sensitivity.py
           --header data/hsi_sample/14_G.hdr
@@ -126,8 +126,22 @@ jobs:
           --target-wavelength-nm 994
           --inner-dilation-iterations 5
           --outer-dilation-iterations 18
-          --output-csv data/hsi_inventory/14G_crop_offset_candidates.csv
-          --output-json data/hsi_inventory/14G_crop_offset_sensitivity.json
+          --output-csv data/hsi_inventory/14G_crop_offset_candidates_420x306.csv
+          --output-json data/hsi_inventory/14G_crop_offset_sensitivity_420x306.json
+      - name: Rank exploratory 420x307 reframed-shape crop-origin candidates
+        run: >-
+          python scripts/audit_roi_crop_offset_sensitivity.py
+          --header data/hsi_sample/14_G.hdr
+          --image data/hsi_sample/14_G.hyspex
+          --coordinates-dir data/hsi_sample
+          --modality SWIR
+          --config config/dataset.yaml
+          --target-wavelength-nm 994
+          --inner-dilation-iterations 5
+          --outer-dilation-iterations 18
+          --reframed-shape 420 307
+          --output-csv data/hsi_inventory/14G_crop_offset_candidates_420x307.csv
+          --output-json data/hsi_inventory/14G_crop_offset_sensitivity_420x307.json
       - name: Upload header, ROI and candidate spectra audit
         uses: actions/upload-artifact@v6
         with:
@@ -139,7 +153,9 @@ jobs:
             data/hsi_inventory/14G_roi_jpg_overlay.png
             data/hsi_inventory/14G_candidate_spectra_both_bases.csv
             data/hsi_inventory/14G_candidate_spectra_sensitivity.json
-            data/hsi_inventory/14G_crop_offset_candidates.csv
-            data/hsi_inventory/14G_crop_offset_sensitivity.json
+            data/hsi_inventory/14G_crop_offset_candidates_420x306.csv
+            data/hsi_inventory/14G_crop_offset_sensitivity_420x306.json
+            data/hsi_inventory/14G_crop_offset_candidates_420x307.csv
+            data/hsi_inventory/14G_crop_offset_sensitivity_420x307.json
           if-no-files-found: error
           retention-days: 30
