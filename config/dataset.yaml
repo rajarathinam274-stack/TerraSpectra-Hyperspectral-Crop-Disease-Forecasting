@@ -64,6 +64,20 @@ hsi:
     md5: "eceb22056ce83599add42305920c1500"
     date_folder: "20210401"
     date_to_dpi_mapping_status: "verified_from_paper_experimental_timetable_and_annotation_DPI_row"
+  additional_reconnaissance_archives:
+    "20210331":
+      rationale: "Adjacent 19-DPI SWIR acquisition for cross-date ROI frame and crop-origin validation; not a model cohort."
+      filename: "20210331.zip"
+      directory_label: "Data/SWIR"
+      file_id: 398066
+      filesize: 1774392303
+      md5: "6d9c76ce74a77f2f0460fa15eeee4971"
+      date_folder: "20210331"
+      date_to_dpi_mapping_status: "verified_from_paper_experimental_timetable_and_annotation_DPI_row"
+      sample:
+        archive_member_directory: "20210331/14_G"
+        sample_id: "14_G"
+        max_total_bytes: 150000000
   selected_sample:
     rationale: "Representative SWIR pot-side folder for header, binary, reconstructed-image and ROI-coordinate reconnaissance; not a model cohort."
     archive_member_directory: "20210401/14_G"

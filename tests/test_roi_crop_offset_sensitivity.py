@@ -4,6 +4,7 @@ import pytest
 from scripts.audit_roi_crop_offset_sensitivity import (
     derive_offset_candidates,
     rank_candidate_mappings,
+    resolve_reframed_shape,
     score_roi_candidate,
 )
 
@@ -109,3 +110,29 @@ def test_frame_invalid_candidates_receive_diagnostic_rank_but_are_not_valid():
     assert result[0]["diagnostic_contrast_rank"] == 1
     assert result[0]["reframed_bounds_valid"] is False
     assert result[0]["candidate_valid"] is False
+
+
+
+def test_resolve_reframed_shape_uses_paper_reported_configuration():
+    shape, source = resolve_reframed_shape(
+        {"paper_reported_reframed_shape": [420, 306]}
+    )
+    assert shape == (420, 306)
+    assert source == "paper_reported_config"
+
+
+def test_resolve_reframed_shape_accepts_explicit_candidate_override():
+    shape, source = resolve_reframed_shape(
+        {"paper_reported_reframed_shape": [420, 306]},
+        override=[420, 307],
+    )
+    assert shape == (420, 307)
+    assert source == "explicit_cli_candidate_override"
+
+
+def test_resolve_reframed_shape_rejects_nonpositive_override():
+    with pytest.raises(ValueError, match="positive"):
+        resolve_reframed_shape(
+            {"paper_reported_reframed_shape": [420, 306]},
+            override=[420, 0],
+        )

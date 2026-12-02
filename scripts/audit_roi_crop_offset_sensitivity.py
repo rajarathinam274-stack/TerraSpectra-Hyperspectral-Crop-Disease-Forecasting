@@ -24,6 +24,23 @@ except ImportError:
     from hsi_io import inspect_envi_header, open_envi_memmap
 
 
+def resolve_reframed_shape(sensor_profile, override=None):
+    """Resolve the configured paper shape or an explicitly exploratory CLI override."""
+    configured = sensor_profile.get("paper_reported_reframed_shape")
+    if override is None:
+        raw_shape = configured
+        source = "paper_reported_config"
+    else:
+        raw_shape = override
+        source = "explicit_cli_candidate_override"
+    if not raw_shape or len(raw_shape) != 2:
+        raise ValueError("A two-dimensional reframed shape is required.")
+    shape = tuple(int(value) for value in raw_shape)
+    if any(value <= 0 for value in shape):
+        raise ValueError("Reframed shape dimensions must be positive.")
+    return shape, source
+
+
 def derive_offset_candidates(cube_shape, reframed_shape):
     """Return every non-negative crop origin compatible with the two spatial shapes."""
     cube_dims = tuple(int(v) for v in cube_shape[:2])
@@ -216,7 +233,8 @@ def run_crop_offset_audit(header_path, image_path, coordinates_dir, modality,
                           config_path, output_csv, output_json,
                           target_wavelength_nm=994.0,
                           inner_dilation_iterations=5,
-                          outer_dilation_iterations=18):
+                          outer_dilation_iterations=18,
+                          reframed_shape_override=None):
     header_path = Path(header_path)
     image_path = Path(image_path)
     coordinates_dir = Path(coordinates_dir)
@@ -224,9 +242,10 @@ def run_crop_offset_audit(header_path, image_path, coordinates_dir, modality,
         config = yaml.safe_load(handle) or {}
 
     profile = config["hsi"]["sensor_profiles"][modality.upper()]
-    reframed_shape = profile.get("paper_reported_reframed_shape")
-    if not reframed_shape or len(reframed_shape) != 2:
-        raise ValueError("A paper_reported_reframed_shape is required for crop-offset auditing.")
+    configured_reframed_shape = profile.get("paper_reported_reframed_shape")
+    reframed_shape, reframed_shape_source = resolve_reframed_shape(
+        profile, reframed_shape_override
+    )
 
     header_report = inspect_envi_header(header_path, image_path)
     expected_bytes = int(header_report["expected_minimum_binary_size_bytes"])
@@ -318,12 +337,17 @@ def run_crop_offset_audit(header_path, image_path, coordinates_dir, modality,
         "sample_id": header_path.stem,
         "modality": modality.upper(),
         "cube_shape_rows_columns": list(cube_shape[:2]),
-        "paper_reported_reframed_shape_rows_columns_assumption": [
-            int(value) for value in reframed_shape
-        ],
+        "paper_reported_reframed_shape_rows_columns": (
+            None if configured_reframed_shape is None
+            else [int(value) for value in configured_reframed_shape]
+        ),
+        "reframed_shape_rows_columns_used": [int(value) for value in reframed_shape],
+        "reframed_shape_source": reframed_shape_source,
         "shape_interpretation_note": (
             "The configured paper-reported shape is treated as rows x columns for "
             "candidate generation; the source paper does not publish crop-origin offsets."
+            if reframed_shape_source == "paper_reported_config"
+            else "This is an explicit exploratory candidate shape override, not a publisher-reported dimension."
         ),
         "target_wavelength_nm": float(target_wavelength_nm),
         "selected_band_index": band_index,
@@ -390,12 +414,17 @@ def main():
     parser.add_argument("--target-wavelength-nm", type=float, default=994.0)
     parser.add_argument("--inner-dilation-iterations", type=int, default=5)
     parser.add_argument("--outer-dilation-iterations", type=int, default=18)
+    parser.add_argument(
+        "--reframed-shape", nargs=2, type=int, metavar=("ROWS", "COLUMNS"),
+        default=None,
+        help="Explicit exploratory candidate shape override; does not change dataset configuration.",
+    )
     args = parser.parse_args()
     report = run_crop_offset_audit(
         args.header, args.image, args.coordinates_dir, args.modality,
         args.config, args.output_csv, args.output_json,
         args.target_wavelength_nm, args.inner_dilation_iterations,
-        args.outer_dilation_iterations
+        args.outer_dilation_iterations, args.reframed_shape
     )
     diagnostic = [item for item in report["candidates"] if item["diagnostic_candidate"]]
     fully_valid = [item for item in report["candidates"] if item["candidate_valid"]]
