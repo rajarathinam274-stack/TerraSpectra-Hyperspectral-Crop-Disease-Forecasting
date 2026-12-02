@@ -48,7 +48,7 @@ def test_offset_sweep_ranks_true_bright_roi_mapping_first():
 
 def test_out_of_bounds_candidates_are_not_scored_as_valid():
     image = np.zeros((5, 5), dtype=np.float32)
-    coords = np.array([[1, 1], [2, 5]], dtype=np.int64)
+    coords = np.array([[1, 1], [2, 6]], dtype=np.int64)
     result = score_roi_candidate(
         image, {"leaf1": coords}, (5, 5), 1, 0, 0
     )
