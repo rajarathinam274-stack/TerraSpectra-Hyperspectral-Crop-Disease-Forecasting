@@ -152,26 +152,31 @@ def score_roi_candidate(image_band, coordinates_by_leaf, reframed_shape,
         for item in leaf_results
         if item["roi_minus_ring_contrast"] is not None
     ]
-    candidate_valid = (
+    source_data_valid = (
         source_bounds_valid and data_valid
         and len(contrasts) == len(coordinates_by_leaf)
     )
+    reframed_bounds_valid = reframed_bounds_violations == 0
+    candidate_valid = source_data_valid and reframed_bounds_valid
     return {
         "coordinate_base_candidate": int(coordinate_base),
         "row_offset_candidate": int(row_offset),
         "column_offset_candidate": int(column_offset),
         "source_bounds_valid": bool(source_bounds_valid),
         "data_valid": bool(data_valid),
-        "candidate_valid": bool(candidate_valid),
+        "source_data_valid": bool(source_data_valid),
+        "reframed_bounds_valid": bool(reframed_bounds_valid),
         "reframed_bounds_violation_count": int(reframed_bounds_violations),
+        "diagnostic_candidate": bool(source_data_valid),
+        "candidate_valid": bool(candidate_valid),
         "mean_leaf_roi_minus_ring_intensity": (
-            float(np.mean(contrasts)) if candidate_valid else None
+            float(np.mean(contrasts)) if source_data_valid else None
         ),
         "minimum_leaf_roi_minus_ring_intensity": (
-            float(np.min(contrasts)) if candidate_valid else None
+            float(np.min(contrasts)) if source_data_valid else None
         ),
         "all_leaf_contrasts_positive": (
-            bool(all(value > 0 for value in contrasts)) if candidate_valid else False
+            bool(all(value > 0 for value in contrasts)) if source_data_valid else False
         ),
         "leaf_results": leaf_results,
         "automatic_selection": "not_performed",
@@ -182,7 +187,7 @@ def rank_candidate_mappings(image_band, coordinates_by_leaf, reframed_shape,
                             row_offsets, column_offsets, coordinate_bases=(0, 1),
                             inner_dilation_iterations=5,
                             outer_dilation_iterations=18):
-    """Rank valid candidates by worst-leaf contrast, then mean contrast."""
+    """Rank source/data-valid diagnostic candidates without calling them frame-valid."""
     results = []
     for base in coordinate_bases:
         for row_offset in row_offsets:
@@ -192,18 +197,18 @@ def rank_candidate_mappings(image_band, coordinates_by_leaf, reframed_shape,
                     base, row_offset, column_offset,
                     inner_dilation_iterations, outer_dilation_iterations
                 ))
-    valid = [item for item in results if item["candidate_valid"]]
-    valid.sort(
+    diagnostic = [item for item in results if item["diagnostic_candidate"]]
+    diagnostic.sort(
         key=lambda item: (
             item["minimum_leaf_roi_minus_ring_intensity"],
             item["mean_leaf_roi_minus_ring_intensity"],
         ),
         reverse=True,
     )
-    for rank, item in enumerate(valid, start=1):
-        item["contrast_rank"] = rank
+    for rank, item in enumerate(diagnostic, start=1):
+        item["diagnostic_contrast_rank"] = rank
     for item in results:
-        item.setdefault("contrast_rank", None)
+        item.setdefault("diagnostic_contrast_rank", None)
     return results
 
 
@@ -297,9 +302,12 @@ def run_crop_offset_audit(header_path, image_path, coordinates_dir, modality,
                 "coordinate_base_candidate": candidate["coordinate_base_candidate"],
                 "row_offset_candidate": candidate["row_offset_candidate"],
                 "column_offset_candidate": candidate["column_offset_candidate"],
-                "contrast_rank": candidate["contrast_rank"],
+                "diagnostic_contrast_rank": candidate["diagnostic_contrast_rank"],
                 "source_bounds_valid": candidate["source_bounds_valid"],
                 "data_valid": candidate["data_valid"],
+                "source_data_valid": candidate["source_data_valid"],
+                "reframed_bounds_valid": candidate["reframed_bounds_valid"],
+                "diagnostic_candidate": candidate["diagnostic_candidate"],
                 "candidate_valid": candidate["candidate_valid"],
                 "reframed_bounds_violation_count": candidate["reframed_bounds_violation_count"],
                 **leaf,
@@ -338,6 +346,20 @@ def run_crop_offset_audit(header_path, image_path, coordinates_dir, modality,
             "ranking": "minimum_leaf_contrast_then_mean_leaf_contrast",
         },
         "candidates": candidates,
+        "candidate_counts": {
+            "total": len(candidates),
+            "diagnostic_candidates": sum(item["diagnostic_candidate"] for item in candidates),
+            "fully_frame_valid_candidates": sum(item["candidate_valid"] for item in candidates),
+        },
+        "candidate_validity_rule": (
+            "candidate_valid requires source bounds, finite ROI/background data, and zero "
+            "violations of the configured reframed-image dimensions."
+        ),
+        "diagnostic_ranking_rule": (
+            "diagnostic_contrast_rank is assigned to source-bounds/data-valid candidates even "
+            "when reframed-frame violations remain. It is a heuristic ranking, not a valid "
+            "coordinate mapping or automatic selection."
+        ),
         "coordinate_base_decision": "not_selected",
         "coordinate_frame_decision": "reframed_image_candidate_based_on_paper_method",
         "crop_offset_decision": "not_selected",
@@ -375,11 +397,26 @@ def main():
         args.target_wavelength_nm, args.inner_dilation_iterations,
         args.outer_dilation_iterations
     )
-    valid = [item for item in report["candidates"] if item["candidate_valid"]]
+    diagnostic = [item for item in report["candidates"] if item["diagnostic_candidate"]]
+    fully_valid = [item for item in report["candidates"] if item["candidate_valid"]]
+    top_diagnostic = min(
+        diagnostic,
+        key=lambda item: item["diagnostic_contrast_rank"],
+        default=None,
+    )
     print(json.dumps({
         "sample_id": report["sample_id"],
         "candidate_count": len(report["candidates"]),
-        "valid_candidate_count": len(valid),
+        "diagnostic_candidate_count": len(diagnostic),
+        "fully_frame_valid_candidate_count": len(fully_valid),
+        "top_diagnostic_candidate": None if top_diagnostic is None else {
+            "coordinate_base": top_diagnostic["coordinate_base_candidate"],
+            "row_offset": top_diagnostic["row_offset_candidate"],
+            "column_offset": top_diagnostic["column_offset_candidate"],
+            "reframed_bounds_violation_count": top_diagnostic["reframed_bounds_violation_count"],
+            "diagnostic_contrast_rank": top_diagnostic["diagnostic_contrast_rank"],
+        },
+        "automatic_selection": "not_performed",
         "coordinate_base_decision": report["coordinate_base_decision"],
         "crop_offset_decision": report["crop_offset_decision"],
         "output_csv": str(args.output_csv),

@@ -86,6 +86,17 @@ The score is a spatial-alignment heuristic, not a coordinate-convention proof. T
 
 An earlier exploratory JPG check using a two-pixel ring ranked a different offset than wider background annuli, demonstrating that the score is sensitive to how the local background is defined. That JPG result is not used to select a mapping. The new cube-band audit uses a fixed 5–18-pixel annulus and worst-leaf-first ranking; its CI artifact is the next verification gate. Even a stable top-ranked candidate remains provisional for this one sample until checked on additional pot-side images and dates.
 
+
+## Interpretation of the PR14 real-sample crop-origin audit (2 December 2026)
+
+The Day 20 run on PR #14 completed successfully: [workflow run #46898214352](https://github.com/rajarathinam274-stack/TerraSpectra-Hyperspectral-Crop-Disease-Forecasting/actions/runs/46898214352). Its artifact is [terraspectra-swir-14G-header-roi-audit](https://github.com/rajarathinam274-stack/TerraSpectra-Hyperspectral-Crop-Disease-Forecasting/actions/runs/46898214352/artifacts/15614706118).
+
+The artifact contains 30 candidate combinations (two index bases × 15 column origins; row origin 0 under the assumed 420 × 306 rows-by-columns reframed shape). Twenty-seven combinations have source-cube bounds and finite data sufficient for a contrast diagnostic; three are source-bounds-invalid. **None is fully valid under the configured reframed dimensions:** the one-based candidates each retain 15 reframed-bound violations, while the zero-based candidates each retain 37. The one-based violations are the 15 CSV points with second-column coordinate 307; subtracting one gives 306, outside the valid 0–305 index range of a 306-column frame.
+
+The highest-ranked contrast diagnostic is coordinate base 1, row offset 0, column offset 13. Its worst-leaf ROI-minus-annulus contrast is 17.0378 and its mean leaf contrast is 262.7988 dark-current-corrected intensity units at 994.185342 nm. **It still has 15 reframed-bound violations and is not an accepted mapping.** The score is a single-band, single-sample heuristic; it does not prove the crop origin or index convention.
+
+The audit code now distinguishes diagnostic candidates and their contrast ranks from strict candidate validity. A strict candidate must satisfy source-cube bounds, finite ROI/background data, and zero violations of the configured reframed-image dimensions. Diagnostic ranking is retained to compare hypotheses, but it must never be reported as a count of valid mappings. No coordinate base, frame or offset is selected automatically.
+
 ## Remaining registration gates
 
 - Validate coordinate base and crop origin on multiple pot-side images and dates.

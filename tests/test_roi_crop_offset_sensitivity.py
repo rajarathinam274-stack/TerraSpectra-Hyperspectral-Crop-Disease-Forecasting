@@ -38,7 +38,7 @@ def test_offset_sweep_ranks_true_bright_roi_mapping_first():
         outer_dilation_iterations=2,
     )
     ranked = sorted(
-        [item for item in result if item["candidate_valid"]],
+        [item for item in result if item["diagnostic_candidate"]],
         key=lambda item: (
             item["minimum_leaf_roi_minus_ring_intensity"],
             item["mean_leaf_roi_minus_ring_intensity"],
@@ -46,6 +46,8 @@ def test_offset_sweep_ranks_true_bright_roi_mapping_first():
         reverse=True,
     )
     assert ranked[0]["column_offset_candidate"] == 7
+    assert ranked[0]["diagnostic_contrast_rank"] == 1
+    assert ranked[0]["candidate_valid"] is True
     assert ranked[0]["mean_leaf_roi_minus_ring_intensity"] > 0
 
 
@@ -57,6 +59,7 @@ def test_out_of_bounds_candidates_are_not_scored_as_valid():
         inner_dilation_iterations=1, outer_dilation_iterations=2,
     )
     assert result["source_bounds_valid"] is False
+    assert result["diagnostic_candidate"] is False
     assert result["candidate_valid"] is False
     assert result["mean_leaf_roi_minus_ring_intensity"] is None
 
@@ -69,7 +72,11 @@ def test_reframed_bounds_violations_are_reported_not_silently_dropped():
         inner_dilation_iterations=1, outer_dilation_iterations=2,
     )
     assert result["source_bounds_valid"] is True
-    assert result["candidate_valid"] is True
+    assert result["data_valid"] is True
+    assert result["source_data_valid"] is True
+    assert result["diagnostic_candidate"] is True
+    assert result["reframed_bounds_valid"] is False
+    assert result["candidate_valid"] is False
     assert result["reframed_bounds_violation_count"] == 1
     assert result["automatic_selection"] == "not_performed"
 
@@ -84,4 +91,21 @@ def test_invalid_roi_pixels_are_not_silently_dropped():
     )
     assert result["source_bounds_valid"] is True
     assert result["data_valid"] is False
+    assert result["diagnostic_candidate"] is False
     assert result["candidate_valid"] is False
+
+
+
+def test_frame_invalid_candidates_receive_diagnostic_rank_but_are_not_valid():
+    image = np.ones((10, 12), dtype=np.float32)
+    coords = np.array([[1, 1], [2, 11]], dtype=np.int64)
+    result = rank_candidate_mappings(
+        image, {"leaf1": coords}, (10, 10),
+        row_offsets=[0], column_offsets=[0], coordinate_bases=(1,),
+        inner_dilation_iterations=1, outer_dilation_iterations=2,
+    )
+    assert len(result) == 1
+    assert result[0]["diagnostic_candidate"] is True
+    assert result[0]["diagnostic_contrast_rank"] == 1
+    assert result[0]["reframed_bounds_valid"] is False
+    assert result[0]["candidate_valid"] is False
