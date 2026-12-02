@@ -42,6 +42,8 @@ def score_roi_candidate(image_band, coordinates_by_leaf, reframed_shape,
                         dilation_iterations=2):
     """Score one candidate mapping using ROI-minus-local-ring intensity per leaf."""
     image = np.asarray(image_band, dtype=np.float64)
+    if int(dilation_iterations) < 1:
+        raise ValueError("dilation_iterations must be at least 1.")
     if image.ndim != 2:
         raise ValueError("image_band must be a 2D rows-by-columns array.")
     rows, columns = image.shape
@@ -184,7 +186,10 @@ def run_crop_offset_audit(header_path, image_path, coordinates_dir, modality,
         raise ValueError(
             f"Binary size mismatch: expected {expected_bytes}, received {actual_bytes}."
         )
-    wavelengths = np.asarray(header_report.get("wavelengths_nm"), dtype=np.float64)
+    wavelength_values = header_report.get("wavelengths_nm")
+    if not wavelength_values:
+        raise ValueError("A wavelength axis is required for the target-band audit.")
+    wavelengths = np.asarray(wavelength_values, dtype=np.float64)
     if not len(wavelengths) or not np.all(np.isfinite(wavelengths)):
         raise ValueError("A finite wavelength axis is required.")
     band_index = int(np.argmin(np.abs(wavelengths - float(target_wavelength_nm))))
