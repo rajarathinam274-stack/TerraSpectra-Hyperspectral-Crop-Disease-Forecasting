@@ -65,7 +65,7 @@ def test_cube_coordinates_map_to_same_orientation_jpg_axes():
 
 def test_estimate_jpg_cube_transform_detects_transpose_and_column_flip():
     rng = np.random.default_rng(7)
-    cube_band = rng.normal(size=(12, 8))
+    cube_band = rng.normal(size=(40, 30))
     # Construct JPG so JPG.T[:, ::-1] is exactly the cube band.
     jpg_gray = cube_band[:, ::-1].T
     result = estimate_jpg_cube_transform(cube_band, jpg_gray, max_shift=1)
