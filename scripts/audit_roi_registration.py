@@ -57,21 +57,32 @@ def estimate_jpg_cube_transform(cube_band, jpg_gray, max_shift=2, ignore_value=N
     jpg = np.asarray(jpg_gray, dtype=np.float64)
     if cube.ndim != 2 or jpg.ndim != 2:
         raise ValueError("cube_band and jpg_gray must both be 2D arrays.")
-    if jpg.T.shape != cube.shape:
+    if jpg.shape == cube.shape:
+        orientation = "same"
+        base_image = jpg
+        transforms = {
+            "same": base_image,
+            "same_flip_rows": base_image[::-1, :],
+            "same_flip_columns": base_image[:, ::-1],
+            "same_flip_both": base_image[::-1, ::-1],
+        }
+    elif jpg.T.shape == cube.shape:
+        orientation = "transposed"
+        base_image = jpg.T
+        transforms = {
+            "transpose": base_image,
+            "transpose_flip_rows": base_image[::-1, :],
+            "transpose_flip_columns": base_image[:, ::-1],
+            "transpose_flip_both": base_image[::-1, ::-1],
+        }
+    else:
         raise ValueError(
-            f"Transposed JPG shape {jpg.T.shape} does not match cube band shape {cube.shape}."
+            f"JPG array shape {jpg.shape} is incompatible with cube band shape {cube.shape}."
         )
     max_shift = int(max_shift)
     if max_shift < 0:
         raise ValueError("max_shift must be non-negative.")
 
-    transposed = jpg.T
-    transforms = {
-        "transpose": transposed,
-        "transpose_flip_rows": transposed[::-1, :],
-        "transpose_flip_columns": transposed[:, ::-1],
-        "transpose_flip_both": transposed[::-1, ::-1],
-    }
     transform_scores = []
     for name, candidate in transforms.items():
         best = None
@@ -126,6 +137,7 @@ def estimate_jpg_cube_transform(cube_band, jpg_gray, max_shift=2, ignore_value=N
         "correlation_margin": None if runner_up is None else best["pearson_r"] - runner_up["pearson_r"],
         "valid_pixel_count": best["valid_pixel_count"],
         "search_max_shift_pixels": max_shift,
+        "input_orientation": orientation,
         "transform_scores": transform_scores,
         "automatic_scope": "JPG display orientation only; not ROI base or crop-origin selection",
     }
@@ -140,24 +152,36 @@ def cube_yx_to_jpg_xy(coordinates_yx, jpg_size_width_height, cube_shape_rows_col
     width, height = map(int, jpg_size_width_height)
     rows, columns = map(int, cube_shape_rows_columns[:2])
     jpg_array_shape = (height, width)
-    if jpg_array_shape != (columns, rows):
-        raise ValueError(
-            f"JPG array shape {jpg_array_shape} is incompatible with transposed cube spatial shape {(columns, rows)}."
-        )
     r = coords[:, 0]
     c = coords[:, 1]
     dr = int(row_shift)
     dc = int(column_shift)
-    if transform == "transpose":
-        xy = np.column_stack((c - dc, r - dr))
-    elif transform == "transpose_flip_rows":
-        xy = np.column_stack((width - 1 - r + dr, c - dc))
-    elif transform == "transpose_flip_columns":
-        xy = np.column_stack((r - dr, height - 1 - c + dc))
-    elif transform == "transpose_flip_both":
-        xy = np.column_stack((width - 1 - r + dr, height - 1 - c + dc))
+    if jpg_array_shape == (columns, rows):
+        if transform == "transpose":
+            xy = np.column_stack((c - dc, r - dr))
+        elif transform == "transpose_flip_rows":
+            xy = np.column_stack((width - 1 - r + dr, c - dc))
+        elif transform == "transpose_flip_columns":
+            xy = np.column_stack((r - dr, height - 1 - c + dc))
+        elif transform == "transpose_flip_both":
+            xy = np.column_stack((width - 1 - r + dr, height - 1 - c + dc))
+        else:
+            raise ValueError(f"Unsupported transposed JPG transform: {transform}")
+    elif jpg_array_shape == (rows, columns):
+        if transform == "same":
+            xy = np.column_stack((c - dc, r - dr))
+        elif transform == "same_flip_rows":
+            xy = np.column_stack((c - dc, height - 1 - r + dr))
+        elif transform == "same_flip_columns":
+            xy = np.column_stack((width - 1 - c + dc, r - dr))
+        elif transform == "same_flip_both":
+            xy = np.column_stack((width - 1 - c + dc, height - 1 - r + dr))
+        else:
+            raise ValueError(f"Unsupported same-axis JPG transform: {transform}")
     else:
-        raise ValueError(f"Unsupported transposed JPG transform: {transform}")
+        raise ValueError(
+            f"JPG array shape {jpg_array_shape} is incompatible with cube spatial shape {(rows, columns)}."
+        )
     inside = (
         (xy[:, 0] >= 0) & (xy[:, 0] < width)
         & (xy[:, 1] >= 0) & (xy[:, 1] < height)
