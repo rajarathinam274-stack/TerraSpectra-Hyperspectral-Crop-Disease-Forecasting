@@ -8,6 +8,8 @@ on:
       - tests/test_roi_registration_audit.py
       - scripts/audit_roi_base_sensitivity.py
       - tests/test_roi_base_sensitivity.py
+      - scripts/audit_roi_crop_offset_sensitivity.py
+      - tests/test_roi_crop_offset_sensitivity.py
       - .github/workflows/day20-sample-inspection.yml
       - config/dataset.yaml
   push:
@@ -17,6 +19,8 @@ on:
       - tests/test_roi_registration_audit.py
       - scripts/audit_roi_base_sensitivity.py
       - tests/test_roi_base_sensitivity.py
+      - scripts/audit_roi_crop_offset_sensitivity.py
+      - tests/test_roi_crop_offset_sensitivity.py
       - .github/workflows/day20-sample-inspection.yml
       - config/dataset.yaml
 
@@ -79,6 +83,8 @@ jobs:
           repository: ${{ github.repository }}
       - name: Test ROI registration audit helpers
         run: python -m pytest -q tests/test_roi_registration_audit.py
+      - name: Test reframed ROI crop-offset sensitivity helpers
+        run: python -m pytest -q tests/test_roi_crop_offset_sensitivity.py
       - name: Inspect real SWIR ENVI header and binary
         run: >-
           python scripts/inspect_hsi.py
@@ -97,7 +103,7 @@ jobs:
           --output-json data/hsi_inventory/14G_roi_registration.json
           --output-overlay data/hsi_inventory/14G_roi_overlay.png
           --output-jpg-overlay data/hsi_inventory/14G_roi_jpg_overlay.png
-      - name: Extract provisional spectra under both index-base candidates
+      - name: Extract provisional source-frame spectra under both index-base candidates
         run: >-
           python scripts/audit_roi_base_sensitivity.py
           --header data/hsi_sample/14_G.hdr
@@ -107,6 +113,17 @@ jobs:
           --config config/dataset.yaml
           --output-csv data/hsi_inventory/14G_candidate_spectra_both_bases.csv
           --output-json data/hsi_inventory/14G_candidate_spectra_sensitivity.json
+      - name: Rank reframed-image crop-origin candidates on the 994 nm cube band
+        run: >-
+          python scripts/audit_roi_crop_offset_sensitivity.py
+          --header data/hsi_sample/14_G.hdr
+          --image data/hsi_sample/14_G.hyspex
+          --coordinates-dir data/hsi_sample
+          --modality SWIR
+          --config config/dataset.yaml
+          --target-wavelength-nm 994
+          --output-csv data/hsi_inventory/14G_crop_offset_candidates.csv
+          --output-json data/hsi_inventory/14G_crop_offset_sensitivity.json
       - name: Upload header, ROI and candidate spectra audit
         uses: actions/upload-artifact@v6
         with:
@@ -118,5 +135,7 @@ jobs:
             data/hsi_inventory/14G_roi_jpg_overlay.png
             data/hsi_inventory/14G_candidate_spectra_both_bases.csv
             data/hsi_inventory/14G_candidate_spectra_sensitivity.json
+            data/hsi_inventory/14G_crop_offset_candidates.csv
+            data/hsi_inventory/14G_crop_offset_sensitivity.json
           if-no-files-found: error
           retention-days: 30
