@@ -47,6 +47,7 @@ jobs:
             scripts/inspect_hsi.py \
             scripts/extract_leaf_spectra.py \
             scripts/audit_roi_base_sensitivity.py \
+            scripts/audit_roi_crop_offset_sensitivity.py \
             scripts/explore_spectra.py \
             scripts/train_baseline.py \
             scripts/compare_models.py \

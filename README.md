@@ -30,13 +30,15 @@ Use --modality SWIR for SWIR files. See docs/day3_hsi_ingestion_calibration.md f
     python scripts/extract_leaf_spectra.py \
       --root /path/to/extracted/VNIR \
       --modality VNIR \
-      --coordinate-base 0 \
-      --coordinate-frame source_image \
+      --coordinate-base "$VERIFIED_COORDINATE_BASE" \
+      --coordinate-frame "$VERIFIED_COORDINATE_FRAME" \
+      --row-offset "$VERIFIED_ROW_OFFSET" \
+      --col-offset "$VERIFIED_COLUMN_OFFSET" \
       --output data/processed/vnir_leaf_spectra.csv \
       --audit data/processed/vnir_roi_audit.json \
       --max-images 1
 
-The coordinate base and frame must be verified from the actual archive. For reframed coordinates, provide verified row/column offsets. See docs/day4_roi_extraction.md.
+Do not copy placeholder values into a run. Set these variables only after validating the actual modality's coordinate base, frame and crop origin. The current SWIR sample audit indicates that its CSV coordinates were generated after reframing; its exact crop origin is still unresolved. See docs/day4_roi_extraction.md and docs/day20_sample_hsi_audit.md.
 
 ## Exploratory spectral analysis (Day 5)
 
@@ -185,4 +187,4 @@ A guarded Streamlit interface is available in `demo/app.py`. It accepts a truste
 
 ## Day 18–19 — Selective HSI archive and sample extraction
 
-The Day 18 workflow downloads and checksum-verifies one pinned 1.77 GB SWIR archive. Day 19 adds allow-listed extraction of the configured 20210401/14_G sample: one .hdr, one .hyspex, one reconstructed .jpg and matching leaf-coordinate CSVs. It reconciles archive leaf-CSV counts against the verified SWIR pot/DPI/side table, uploads the inventory, reconciliation report and sample as artifacts, then deletes the full archive. The successful archive checksum is not proof of header validity, ROI registration or calibrated reflectance. The 20210401 folder is verified as 20 DPI; see docs/day19_acquisition_timetable.md. Day 20 adds real SWIR header/binary and sample-level ROI reconnaissance; coordinate base and crop offsets remain unset pending review. See docs/day20_sample_hsi_audit.md. See docs/day18_selective_hsi_inventory.md.
+The Day 18 workflow downloads and checksum-verifies one pinned 1.77 GB SWIR archive. Day 19 adds allow-listed extraction of the configured 20210401/14_G sample: one .hdr, one .hyspex, one reconstructed .jpg and matching leaf-coordinate CSVs. It reconciles archive leaf-CSV counts against the verified SWIR pot/DPI/side table, uploads the inventory, reconciliation report and sample as artifacts, then deletes the full archive. The successful archive checksum is not proof of header validity, ROI registration or calibrated reflectance. The 20210401 folder is verified as 20 DPI; see docs/day19_acquisition_timetable.md. Day 20 adds real SWIR header/binary and sample-level ROI reconnaissance. The source paper states that coordinates were generated after reframing; the crop origin and coordinate base remain unresolved. The PR #14 994.185 nm contrast sweep found no fully frame-valid mapping under the paper-reported 420 × 306 rows-by-columns assumption: 27 candidates are diagnostic-only and all retain reframed-bound violations. The highest contrast diagnostic (base 1, column offset 13) still has 15 violations and is not selected. See docs/day20_sample_hsi_audit.md and docs/day18_selective_hsi_inventory.md.

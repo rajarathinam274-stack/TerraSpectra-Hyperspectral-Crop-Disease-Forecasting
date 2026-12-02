@@ -85,12 +85,22 @@ hsi:
       expected_bands: 256
       expected_wavelength_range_nm: [964, 2494]
       paper_reported_nominal_shape: [420, 320]
+      # The paper reports 420 x 306 after reframing. The repository treats this
+      # as rows x columns for candidate generation; the exact origin is unknown.
       paper_reported_reframed_shape: [420, 306]
+      paper_reported_reframed_shape_axis_order: "rows_columns_assumed_for_candidate_sweep"
   calibration:
     raw_intensity_formula: "(sample - dark) / (white - dark)"
     published_hyspex_formula: "sample_dark_corrected / white_dark_corrected"
     do_not_subtract_dark_twice: true
-    white_reference_roi_or_file: "must be identified and validated from the actual archive"
+    white_reference_roi_or_file: "candidate only: sample 14_G cube rows 375:405, columns 60:250; not validated across images"
+    white_reference_roi_candidate:
+      sample_id: "14_G"
+      coordinate_frame: "source_ENVI_cube"
+      row_range_zero_based_half_open: [375, 405]
+      column_range_zero_based_half_open: [60, 250]
+      status: "candidate_only_not_validated"
+      note: "visually uniform bright panel consistent with the paper-described SRS99 standard; per-line axis and exact boundaries remain unverified"
     certified_standard_curve: "apply only if available and wavelength-aligned; otherwise document unity-reference assumption"
 
 roi_extraction:
@@ -100,15 +110,15 @@ roi_extraction:
   coordinate_base: null
   coordinate_base_note: "Must be explicitly established from actual CSV/export convention; CLI requires 0 or 1."
   coordinate_base_candidate: 1
-  coordinate_base_candidate_note: "Probable from MATLAB processing provenance and sample overlay; both bases remain in-bounds and differ by one pixel, so do not finalize automatically."
+  coordinate_base_candidate_note: "One-based indexing is plausible from MATLAB R2021a processing provenance and the sample alignment score, but no coordinate-export source code has been found; do not finalize automatically."
   coordinate_frame: null
-  coordinate_frame_candidate: "ENVI_cube_row_column_axes"
-  coordinate_frame_candidate_note: "Sample coordinates in (row,column) order visually align with the ENVI cube; crop origin/offset remains unresolved because the paper reports 420x306 reframed pixels while the stored cube is 420x320."
-  coordinate_frame_note: "Must be declared as source_image or reframed_image after inspecting actual files."
+  coordinate_frame_candidate: "reframed_image"
+  coordinate_frame_candidate_note: "The paper states that images were reframed before inoculated-area pixels were extracted and coordinate CSVs summarized. Treat reframed_image as the current candidate frame; source-image zero-offset extraction is only a baseline sensitivity case."
+  coordinate_frame_note: "Final frame and crop origin must be validated on multiple samples before batch extraction."
   reframed_image_offsets:
     row_offset: null
     column_offset: null
-    note: "Required and must be measured/verified if coordinates refer to a crop."
+    note: "Candidate offsets are swept from source/reframed spatial-shape differences; no crop origin is selected automatically."
   spectrum_aggregation: "arithmetic_mean_per_band"
   output_domain: "dark_current_corrected_intensity_not_reflectance_until_reference_validated"
   output_row_unit: "one_coordinate_defined_leaf_roi_per_image"

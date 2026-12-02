@@ -4,6 +4,7 @@ from scripts.audit_roi_registration import (
     compare_jpg_spatial_axes,
     coordinate_candidate_audit,
     cube_yx_to_jpg_xy,
+    estimate_jpg_cube_transform,
     nearest_wavelength_index,
 )
 
@@ -40,14 +41,38 @@ def test_nearest_wavelength_index():
 
 def test_cube_coordinates_map_to_transposed_jpg_axes():
     coords = np.array([[127, 1], [140, 307]], dtype=np.int64)
-    mapped = cube_yx_to_jpg_xy(coords, (420, 320), (420, 320))
-    assert mapped.tolist() == [[127, 1], [140, 307]]
+    mapped = cube_yx_to_jpg_xy(
+        coords, (420, 320), (420, 320), transform="transpose"
+    )
+    assert mapped.tolist() == [[1, 127], [307, 140]]
+
+
+def test_cube_coordinates_map_to_transposed_and_column_flipped_jpg_axes():
+    coords = np.array([[127, 1], [140, 307]], dtype=np.int64)
+    mapped = cube_yx_to_jpg_xy(
+        coords, (420, 320), (420, 320), transform="transpose_flip_columns"
+    )
+    assert mapped.tolist() == [[127, 318], [140, 12]]
 
 
 def test_cube_coordinates_map_to_same_orientation_jpg_axes():
     coords = np.array([[127, 1], [140, 307]], dtype=np.int64)
-    mapped = cube_yx_to_jpg_xy(coords, (320, 420), (420, 320))
+    mapped = cube_yx_to_jpg_xy(
+        coords, (320, 420), (420, 320), transform="same"
+    )
     assert mapped.tolist() == [[1, 127], [307, 140]]
+
+
+def test_estimate_jpg_cube_transform_detects_transpose_and_column_flip():
+    rng = np.random.default_rng(7)
+    cube_band = rng.normal(size=(40, 30))
+    # Construct JPG so JPG.T[:, ::-1] is exactly the cube band.
+    jpg_gray = cube_band[:, ::-1].T
+    result = estimate_jpg_cube_transform(cube_band, jpg_gray, max_shift=1)
+    assert result["best_transform"] == "transpose_flip_columns"
+    assert result["best_row_shift"] == 0
+    assert result["best_column_shift"] == 0
+    assert result["best_pearson_r"] > 0.999999
 
 
 def test_cube_coordinates_reject_incompatible_jpg_dimensions():
