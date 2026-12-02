@@ -121,3 +121,8 @@ A manual NumPy BIL spot-check of the real 14_G binary at the band nearest 994 nm
 A larger candidate patch (rows 370:410, columns 30:270) contained 9,600 pixels and had median 994 nm intensity 1,352. These are exploratory uniformity statistics, not proof that the patch is the SRS99 standard or a certified reflectance curve.
 
 The paper's phrase "per line" has not yet been mapped unambiguously to ENVI rows versus columns. The exact standard mask, per-line aggregation axis, and any manufacturer certificate correction must be validated before reflectance calibration. Until then, all extracted spectra remain dark-current-corrected intensity.
+
+
+## Exploratory 420 × 307 shape sensitivity (2 December 2026)
+
+The paper-reported reframed SWIR shape is 420 × 306. The 20210401/14_G coordinate CSVs contain 15 points with second-column value 307; under the one-based candidate these become index 306, outside a 306-column frame. A separate local NumPy/SciPy re-evaluation of the same real cube tested an explicitly exploratory 420 × 307 candidate shape (not a publisher-reported dimension). Under that alternative, 14 base-1 crop offsets are in-bounds; the top 994.185342 nm contrast diagnostic is base 1, row offset 0, column offset 13, with zero frame-bound violations and the same worst-leaf contrast of 17.0378 intensity units. This is only a coordinate-bounds sensitivity result on one sample. It does not establish that the actual reframed width is 307 or validate the crop origin. Day 21 therefore tests both 420 × 306 and 420 × 307 hypotheses on an adjacent 19-DPI acquisition before any batch extraction.

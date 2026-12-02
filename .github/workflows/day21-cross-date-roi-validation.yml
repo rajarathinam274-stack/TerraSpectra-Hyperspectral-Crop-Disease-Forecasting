@@ -1,0 +1,111 @@
+name: Day 21 cross-date SWIR ROI validation
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - config/dataset.yaml
+      - scripts/inspect_additional_hsi_sample.py
+      - scripts/audit_roi_crop_offset_sensitivity.py
+      - tests/test_additional_hsi_sample.py
+      - tests/test_roi_crop_offset_sensitivity.py
+      - .github/workflows/day21-cross-date-roi-validation.yml
+  push:
+    branches: [main]
+    paths:
+      - config/dataset.yaml
+      - scripts/inspect_additional_hsi_sample.py
+      - scripts/audit_roi_crop_offset_sensitivity.py
+      - tests/test_additional_hsi_sample.py
+      - tests/test_roi_crop_offset_sensitivity.py
+      - .github/workflows/day21-cross-date-roi-validation.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: day18-selective-hsi-inventory
+  cancel-in-progress: false
+
+jobs:
+  cross-date-sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version-file: .python-version
+      - name: Install project dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Download and verify annotation metadata
+        run: python scripts/download_metadata.py
+      - name: Test additional archive selection and ROI shape hypotheses
+        run: >-
+          python -m pytest -q
+          tests/test_hsi_archive_inventory.py
+          tests/test_hsi_archive_counts.py
+          tests/test_additional_hsi_sample.py
+          tests/test_roi_crop_offset_sensitivity.py
+      - name: Download, checksum, inventory and extract the 19-DPI 14_G sample
+        run: python scripts/inspect_additional_hsi_sample.py --archive-key 20210331
+      - name: Inspect 19-DPI SWIR ENVI header and binary
+        run: >-
+          python scripts/inspect_hsi.py
+          data/hsi_reconnaissance/20210331/14_G/14_G.hdr
+          --image data/hsi_reconnaissance/20210331/14_G/14_G.hyspex
+          --modality SWIR
+          --output data/hsi_reconnaissance/20210331/14G_header_report.json
+      - name: Audit 19-DPI coordinate bases and reconstructed-image overlay
+        run: >-
+          python scripts/audit_roi_registration.py
+          --header data/hsi_reconnaissance/20210331/14_G/14_G.hdr
+          --image data/hsi_reconnaissance/20210331/14_G/14_G.hyspex
+          --coordinates-dir data/hsi_reconnaissance/20210331/14_G
+          --modality SWIR
+          --config config/dataset.yaml
+          --output-json data/hsi_reconnaissance/20210331/14G_roi_registration.json
+          --output-overlay data/hsi_reconnaissance/20210331/14G_roi_overlay.png
+          --output-jpg-overlay data/hsi_reconnaissance/20210331/14G_roi_jpg_overlay.png
+      - name: Extract source-frame coordinate-base sensitivity baseline
+        run: >-
+          python scripts/audit_roi_base_sensitivity.py
+          --header data/hsi_reconnaissance/20210331/14_G/14_G.hdr
+          --image data/hsi_reconnaissance/20210331/14_G/14_G.hyspex
+          --coordinates-dir data/hsi_reconnaissance/20210331/14_G
+          --modality SWIR
+          --config config/dataset.yaml
+          --output-csv data/hsi_reconnaissance/20210331/14G_candidate_spectra_both_bases.csv
+          --output-json data/hsi_reconnaissance/20210331/14G_candidate_spectra_sensitivity.json
+      - name: Audit crop candidates under the paper-reported 420x306 shape
+        run: >-
+          python scripts/audit_roi_crop_offset_sensitivity.py
+          --header data/hsi_reconnaissance/20210331/14_G/14_G.hdr
+          --image data/hsi_reconnaissance/20210331/14_G/14_G.hyspex
+          --coordinates-dir data/hsi_reconnaissance/20210331/14_G
+          --modality SWIR
+          --config config/dataset.yaml
+          --target-wavelength-nm 994
+          --output-csv data/hsi_reconnaissance/20210331/14G_crop_candidates_420x306.csv
+          --output-json data/hsi_reconnaissance/20210331/14G_crop_candidates_420x306.json
+      - name: Audit the explicit exploratory 420x307 coordinate-implied shape candidate
+        run: >-
+          python scripts/audit_roi_crop_offset_sensitivity.py
+          --header data/hsi_reconnaissance/20210331/14_G/14_G.hdr
+          --image data/hsi_reconnaissance/20210331/14_G/14_G.hyspex
+          --coordinates-dir data/hsi_reconnaissance/20210331/14_G
+          --modality SWIR
+          --config config/dataset.yaml
+          --target-wavelength-nm 994
+          --reframed-shape 420 307
+          --output-csv data/hsi_reconnaissance/20210331/14G_crop_candidates_420x307.csv
+          --output-json data/hsi_reconnaissance/20210331/14G_crop_candidates_420x307.json
+      - name: Upload cross-date archive, header and ROI evidence
+        uses: actions/upload-artifact@v6
+        with:
+          name: terraspectra-swir-20210331-14G-cross-date-roi-audit
+          path: data/hsi_reconnaissance/20210331/**
+          if-no-files-found: error
+          retention-days: 30
