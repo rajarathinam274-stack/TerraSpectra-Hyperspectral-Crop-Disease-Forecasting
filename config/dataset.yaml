@@ -93,7 +93,14 @@ hsi:
     raw_intensity_formula: "(sample - dark) / (white - dark)"
     published_hyspex_formula: "sample_dark_corrected / white_dark_corrected"
     do_not_subtract_dark_twice: true
-    white_reference_roi_or_file: "must be identified and validated from the actual archive"
+    white_reference_roi_or_file: "candidate only: sample 14_G cube rows 375:405, columns 60:250; not validated across images"
+    white_reference_roi_candidate:
+      sample_id: "14_G"
+      coordinate_frame: "source_ENVI_cube"
+      row_range_zero_based_half_open: [375, 405]
+      column_range_zero_based_half_open: [60, 250]
+      status: "candidate_only_not_validated"
+      note: "visually uniform bright panel consistent with the paper-described SRS99 standard; per-line axis and exact boundaries remain unverified"
     certified_standard_curve: "apply only if available and wavelength-aligned; otherwise document unity-reference assumption"
 
 roi_extraction:
