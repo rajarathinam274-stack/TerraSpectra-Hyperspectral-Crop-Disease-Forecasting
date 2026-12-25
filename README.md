@@ -2,6 +2,38 @@
 
 Research project investigating hyperspectral signatures associated with Septoria infection in wheat, with a focus on early detection and temporal progression.
 
+## Research console (Day 22)
+
+The repository ships a hosted research console in `web/`: a FastAPI service and a
+dependency-free single-page front end that derives its status from `config/dataset.yaml`,
+`docs/` and recorded CI runs at request time.
+
+- **Evidence ledger** — 17 gates (10 verified, 4 open, 3 blocked) with a caveat, detail and
+  source link on every card.
+- **Claim boundaries** — treatment assignment, observed symptom status and forecasting kept
+  strictly separate; forecasting remains NO-GO.
+- **Dataset & calendar** — pot identity map, 12/12 treatment allocation per genotype, sensor
+  coverage with the 964–993 nm overlap, 18 acquisition dates and the four never-acquired DPI
+  days, plus both pinned SWIR archives with copyable MD5/SHA-256.
+- **ROI registration lab** — switch date (19/20 DPI) and candidate shape (420 × 306 / 420 × 307)
+  to see candidate counts, frame validity, contrast ranges and the rank-1 heuristic.
+- **Guarded inference** — seven scenarios run through the real `scripts/predict.py` guard, an
+  upload path for trusted bundles, and an explicit synthetic-fixture banner.
+- **Notes** — all research notes rendered in place with search and deep links
+  (`#docs/<slug>`).
+
+```bash
+python -m pip install -r requirements.txt -r web/requirements.txt
+python -m uvicorn web.app:app --host 0.0.0.0 --port 8000
+```
+
+The console adds no scientific evidence. The demo bundle is fitted on generated spectra and
+its predictions must never be quoted as biology. See
+[`docs/day22_status_and_web_console.md`](docs/day22_status_and_web_console.md) for the status
+assessment, design rationale, API surface and limitations. Its tests live in `web/tests/` and
+`tests/test_web_status_source.py`; the focused workflow is
+`.github/workflows/day22-web-console.yml`.
+
 ## Research scope
 
 Primary source: the public wheat Septoria hyperspectral imaging dataset hosted by Recherche Data Gouv (DOI 10.57745/WVP0FJ). See docs/dataset_provenance.md, docs/day2_annotation_semantics.md, docs/day3_hsi_ingestion_calibration.md, docs/day4_roi_extraction.md and docs/day5_exploratory_spectral_analysis.md before interpreting fields or spectral data.
@@ -62,6 +94,7 @@ Open the [Day 1 validation notebook](https://colab.research.google.com/github/ra
 - config/: dataset and experiment configuration
 - docs/: dataset provenance, annotation semantics, roadmap and work logs
 - scripts/: metadata acquisition, sample mapping, HSI, ROI, EDA and model utilities
+- web/: hosted research console (FastAPI + static SPA), its tests and requirements
 - notebooks/: Colab notebooks
 - data/metadata/: downloaded metadata and audit outputs (not committed)
 - data/raw/, data/processed/: source and derived data (not committed)
@@ -180,9 +213,15 @@ A guarded CLI inference utility is available at scripts/predict.py. It loads a t
 The final handover and evidence-qualified status are documented in [`docs/day15_handover.md`](docs/day15_handover.md). The project runtime is declared as Python 3.11 in `.python-version`. The Day 15 GitHub Actions workflow runs the complete synthetic/unit test suite, Python compilation and CLI smoke checks, and uploads a resolved environment report. `requirements.txt` is not an exact lockfile; see the handover guide for environment reproduction and the outstanding real-data validation gates.
 
 
-## Day 16 — Streamlit demo
+## Day 16 — Streamlit demo (legacy UI)
 
-A guarded Streamlit interface is available in `demo/app.py`. It accepts a trusted fitted joblib bundle and a date-matched pot-level spectra CSV, displays same-date predictions and supports CSV export. Install `demo/requirements.txt` and launch `streamlit run demo/app.py`. See [`docs/day16_streamlit_demo.md`](docs/day16_streamlit_demo.md) for the input contract and security/scientific limitations. The app smoke test is separate from the core test suite; no real-data model artifact or biological results are available yet.
+A guarded Streamlit interface is available in `demo/app.py`; it remains the minimal inference
+smoke surface, while the hosted research console in `web/` is the primary project interface. The
+Streamlit app accepts a trusted fitted joblib bundle and a date-matched pot-level spectra CSV,
+displays same-date predictions and supports CSV export. Install `demo/requirements.txt` and launch
+`streamlit run demo/app.py`. See [`docs/day16_streamlit_demo.md`](docs/day16_streamlit_demo.md)
+for the input contract and security/scientific limitations. The app smoke test is separate from
+the core test suite; no real-data model artifact or biological results are available yet.
 
 
 ## Day 18–19 — Selective HSI archive and sample extraction
@@ -195,3 +234,17 @@ The Day 18 workflow downloads and checksum-verifies one pinned 1.77 GB SWIR arch
 The corrected Day 21 workflow checksum-verified and extracted the 20210331 (19 DPI) 14_G sample, reconciled all 36 observed SWIR pot/side counts with zero discrepancies, and validated its 420 × 320 × 256 ENVI cube and exact binary size. The 20210401 (20 DPI) and 20210331 (19 DPI) samples show the same reconstructed-JPG display transform, but this does not establish the ROI crop origin.
 
 The paper-reported reframed SWIR shape is 420 × 306. An explicit exploratory 420 × 307 candidate produces 14 geometrically frame-valid mappings on both inspected dates (base 1, column origins 0–13). The full 994 nm contrast sweep on 20 DPI has positive worst-leaf contrast for all 14 candidates and ranks offset 13 highest; the 19-DPI sweep has negative worst-leaf contrast for all 14 and ranks a different offset highest. This disagreement means the single-band contrast score is not a reliable crop-origin selector. The 420 × 307 shape is not publisher-reported, and no coordinate base, frame or offset is selected. The same pot-side name across dates does not establish persistent physical-leaf identity. See [docs/day21_cross_date_roi_validation.md](docs/day21_cross_date_roi_validation.md) for archive checksums, artifacts, detailed candidate results and next validation panel. No pot-date spectra cohort, observed disease classifier or forecast is claimed.
+
+## Day 22 — Status assessment and hosted console
+
+The Day 22 note records an evidence-qualified status assessment and the design of the hosted
+research console. The key finding is unchanged from the Day 21 registration work: the
+publisher-reported 420 × 306 SWIR reframed shape leaves zero frame-valid ROI candidates, while
+the exploratory 420 × 307 shape leaves fourteen — and the single-band 994 nm contrast ranking
+chooses a different column origin on each inspected date. Geometry therefore cannot select a
+crop origin, so batch ROI extraction, the real pot-date spectral table, real model metrics and
+any forecast remain blocked.
+
+The console renders this ledger directly rather than restating it in prose, and reuses the
+existing inference guard instead of reimplementing its contract. See
+[docs/day22_status_and_web_console.md](docs/day22_status_and_web_console.md).

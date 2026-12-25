@@ -1,0 +1,5 @@
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-multipart>=0.0.9
+# Test client used by web/tests and the Day 22 workflow.
+httpx>=0.27

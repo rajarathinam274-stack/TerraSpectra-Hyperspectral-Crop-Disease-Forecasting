@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark light" />
+<title>TerraSpectra · Hyperspectral wheat Septoria research console</title>
+<meta name="description" content="Research console for hyperspectral wheat Septoria detection: evidence gates, dataset design, SWIR ROI registration lab, guarded inference and full research notes." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1512'/%3E%3Cpath d='M7 22c3-9 8-13 18-14-1 9-6 14-15 15' fill='none' stroke='%237ce6a6' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M10 25c2-5 5-8 10-10' fill='none' stroke='%23cde86a' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="topbar" id="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#overview" aria-label="TerraSpectra console home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" role="presentation">
+          <path d="M8 29c4-12 10-17 24-18-1 12-8 18-19 19" />
+          <path class="brand-mark-vein" d="M12 32c3-7 7-11 14-14" />
+          <circle cx="30" cy="12" r="2.2" />
+        </svg>
+      </span>
+      <span class="brand-text">
+        <strong>TerraSpectra</strong>
+        <small>research console</small>
+      </span>
+    </a>
+
+    <nav class="nav" id="nav" aria-label="Sections">
+      <a href="#overview" data-nav="overview">Overview</a>
+      <a href="#evidence" data-nav="evidence">Evidence</a>
+      <a href="#dataset" data-nav="dataset">Dataset</a>
+      <a href="#timeline" data-nav="timeline">Calendar</a>
+      <a href="#roi" data-nav="roi">ROI lab</a>
+      <a href="#inference" data-nav="inference">Inference</a>
+      <a href="#roadmap" data-nav="roadmap">History</a>
+      <a href="#docs" data-nav="docs">Notes</a>
+    </nav>
+
+    <div class="topbar-actions">
+      <a class="status-pill" id="status-pill" href="#evidence" title="Open evidence board">
+        <span class="pulse" aria-hidden="true"></span>
+        <span id="status-pill-text">evidence loading…</span>
+      </a>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch theme" title="Switch light/dark theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.4 8.4 0 1 0 10.5 10.5Z"/></svg>
+      </button>
+      <button class="icon-btn" id="help-toggle" type="button" aria-label="Keyboard shortcuts and legend" title="Shortcuts and legend">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.7v.4"/><circle cx="12" cy="17.4" r=".9" fill="currentColor" stroke="none"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="topbar-progress" id="progress" aria-hidden="true"></div>
+</header>
+
+<main id="main">
+
+  <!-- ================= HERO ================= -->
+  <section class="section hero" id="overview" aria-labelledby="overview-title">
+    <canvas class="hero-spectrum" id="hero-spectrum" aria-hidden="true"></canvas>
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="hero-eyebrow">TerraSpectra · research scaffold</span>
+        </p>
+        <h1 id="overview-title">Reading Septoria before the symptoms show.</h1>
+        <p class="lede" id="hero-lede">
+          An end-to-end audit of a public hyperspectral wheat dataset — provenance, annotation
+          semantics, ENVI structure, ROI registration and a guarded inference contract — with
+          every blocked scientific claim stated up front.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#evidence">
+            Explore the evidence board
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+          </a>
+          <a class="btn btn-ghost" href="#inference">
+            Run the guarded demo
+          </a>
+        </div>
+        <ul class="hero-chips" id="hero-chips" aria-label="Scope"></ul>
+        <dl class="hero-meta">
+          <div><dt>Dataset</dt><dd><a id="hero-doi" href="https://doi.org/10.57745/WVP0FJ" target="_blank" rel="noreferrer">DOI 10.57745/WVP0FJ</a></dd></div>
+          <div><dt>Commit</dt><dd><code id="hero-commit">–</code></dd></div>
+          <div><dt>Suite</dt><dd><span id="hero-tests">–</span> test functions</dd></div>
+        </dl>
+      </div>
+
+      <aside class="evidence-dial" aria-labelledby="dial-title">
+        <div class="dial-head">
+          <h2 id="dial-title">Evidence ledger</h2>
+          <span class="dial-sub" id="dial-sub">loading…</span>
+        </div>
+        <div class="dial-body">
+          <div class="donut-wrap">
+            <svg class="donut" id="donut" viewBox="0 0 140 140" role="img" aria-labelledby="donut-label">
+              <title id="donut-label">Evidence gates by status</title>
+              <circle class="donut-track" cx="70" cy="70" r="56" />
+              <g id="donut-segments"></g>
+            </svg>
+            <div class="donut-center">
+              <strong id="donut-total">–</strong>
+              <span>gates</span>
+            </div>
+          </div>
+          <ul class="legend" id="dial-legend"></ul>
+        </div>
+        <p class="dial-foot">
+          Derived from <code>config/dataset.yaml</code>, <code>docs/</code> and recorded CI runs at page load.
+        </p>
+      </aside>
+    </div>
+
+    <div class="kpi-strip" id="kpi-strip" aria-label="Project facts"></div>
+  </section>
+
+  <!-- ================= CLAIM BOUNDARIES ================= -->
+  <section class="section" id="claims" aria-labelledby="claims-title">
+    <div class="section-head">
+      <div>
+        <p class="section-eyebrow">Claim boundaries</p>
+        <h2 id="claims-title">Three targets, kept strictly apart</h2>
+      </div>
+      <p class="section-note">
+        The difference between detecting disease and forecasting it is the difference between a
+        valid result and an overclaim. This console never blurs the two.
+      </p>
+    </div>
+    <div class="claim-grid" id="claim-grid"></div>
+  </section>
+
+  <!-- ================= EVIDENCE ================= -->
+  <section class="section" id="evidence" aria-labelledby="evidence-title">
+    <div class="section-head">
+      <div>
+        <p class="section-eyebrow">Evidence board</p>
+        <h2 id="evidence-title">What is actually verified</h2>
+      </div>
+      <p class="section-note">
+        Each gate names its evidence and its caveat. “Verified” means reproduced and recorded in
+        this repository — never a biological claim.
+      </p>
+    </div>
+
+    <div class="toolbar" role="group" aria-label="Filter evidence gates">
+      <div class="segmented" id="gate-filter" role="group" aria-label="Gate status filter">
+        <button type="button" aria-pressed="true" data-filter="all">All <span class="count" data-count="all">–</span></button>
+        <button type="button" aria-pressed="false" data-filter="verified">Verified <span class="count" data-count="verified">–</span></button>
+        <button type="button" aria-pressed="false" data-filter="open">Open <span class="count" data-count="open">–</span></button>
+        <button type="button" aria-pressed="false" data-filter="blocked">Blocked <span class="count" data-count="blocked">–</span></button>
+      </div>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.6"/><path d="m16 16 4.4 4.4"/></svg>
+        <span class="sr-only">Search gates</span>
+        <input type="search" id="gate-search" placeholder="Filter by title, area, evidence…" autocomplete="off" />
+      </label>
+    </div>
+
+    <div class="gate-grid" id="gate-grid" aria-live="polite"></div>
+    <p class="empty-state" id="gate-empty" hidden>No gates match that filter.</p>
+
+    <div class="runs-strip">
+      <h3>Recorded CI runs</h3>
+      <ul id="runs-list"></ul>
+    </div>
+  </section>
+
+  <!-- ================= DATASET ================= -->
+  <section class="section" id="dataset" aria-labelledby="dataset-title">
+    <div class="section-head">
+      <div>
+        <p class="section-eyebrow">Dataset &amp; design</p>
+        <h2 id="dataset-title">48 pots, two genotypes, two sensors</h2>
+      </div>
+      <p class="section-note">
+        Design facts come from the verified annotation table. Treatment is a pot-level assignment;
+        the console deliberately does not guess any pot’s label from its number.
+      </p>
+    </div>
+
+    <div class="dataset-grid">
+      <article class="card pot-card">
+        <header class="card-head">
+          <h3>Pot identity map</h3>
+          <span class="tag tag-neutral" id="pot-count">– pots</span>
+        </header>
+        <div class="pot-legend" id="pot-legend"></div>
+        <div class="pot-grid" id="pot-grid" role="list" aria-label="Pot identifiers"></div>
+        <div class="alloc" id="alloc"></div>
+        <div class="side-codes" id="side-codes"></div>
+        <p class="card-foot">
+          The grouping unit is <strong id="grouping-unit">pot_id</strong>. Both sides (D/G) and every
+          date from a pot stay in the same validation partition.
+        </p>
+      </article>
+
+      <article class="card sensor-card">
+        <header class="card-head">
+          <h3>Spectral coverage</h3>
+          <span class="tag tag-neutral">411 – 2494 nm</span>
+        </header>
+        <figure class="coverage">
+          <svg id="coverage-chart" viewBox="0 0 640 190" role="img" aria-labelledby="coverage-label"></svg>
+          <figcaption id="coverage-label">Band ranges of the two HySpex sensors, with the 964–993 nm overlap.</figcaption>
+        </figure>
+        <div class="sensor-list" id="sensor-list"></div>
+      </article>
+    </div>
+
+    <div class="provenance" id="provenance"></div>
+  </section>
+
+  <!-- ================= TIMELINE ================= -->
+  <section class="section" id="timeline" aria-labelledby="timeline-title">
+    <div class="section-head">
+      <div>
+        <p class="section-eyebrow">Acquisition calendar</p>
+        <h2 id="timeline-title">Eighteen dates from −1 to 20 DPI</h2>
+      </div>
+      <p class="section-note">
+        Inoculation on 12 March 2021. Four scheduled days were never acquired: DPI 1, 2, 3 and 9.
+        Hover or focus a date for its verified DPI mapping.
+      </p>
+    </div>
+
+    <div class="timeline-card">
+      <div class="timeline-legend">
+        <span><i class="swatch swatch-accent"></i> acquisition</span>
+        <span><i class="swatch swatch-ghost"></i> not acquired (DPI 1, 2, 3, 9)</span>
+        <span class="timeline-inoc">inoculation · 2021-03-12</span>
+      </div>
+      <div class="timeline-strip" id="timeline-strip" role="group" aria-label="Acquisition dates"></div>
+      <div class="timeline-detail" id="timeline-detail" aria-live="polite">
+        Select a date to inspect its mapping.
+      </div>
+    </div>
+
+    <h3 class="subhead">Pinned SWIR archives</h3>
+    <div class="archive-grid" id="archive-grid"></div>
+  </section>
+
+  <!-- ================= ROI LAB ================= -->
+  <section class="section" id="roi" aria-labelledby="roi-title">
+    <div class="section-head">
+      <div>
+        <p class="section-eyebrow">Registration lab</p>
+        <h2 id="roi-title">Where the ROI mapping stops</h2>
+      </div>
+      <p class="section-note">
+        Two real 14_G SWIR cubes were opened. Geometry survives the exploratory 420 × 307 shape;
+        the crop origin does not. Switch date and shape to see why.
+      </p>
+    </div>
+
+    <div class="roi-lab">
+      <div class="roi-controls">
+        <fieldset>
+          <legend>Acquisition</legend>
+          <div class="segmented segmented-stack" id="roi-date" role="group" aria-label="Acquisition date"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Candidate reframed shape</legend>
+          <div class="segmented segmented-stack" id="roi-shape" role="group" aria-label="Candidate shape"></div>
+        </fieldset>
+        <div class="axis-note">
+          <h4>Index convention</h4>
+          <p>Rows × columns assumed for candidate generation. Base-1 offsets 0–13 stay in bounds under 420 × 307.</p>
+        </div>
+      </div>
+
+      <div class="roi-readout">
+        <div class="roi-stats" id="roi-stats"></div>
+        <div class="roi-contrast">
+          <div class="roi-contrast-head">
+            <h4>Worst-leaf contrast at <span id="roi-band">994.185 nm</span></h4>
+            <span class="muted">ROI minus 5–18 px annulus, dark-current-corrected intensity</span>
+          </div>
+          <div id="roi-contrast-chart" class="contrast-chart"></div>
+        </div>
+        <div class="roi-verdict" id="roi-verdict" role="status"></div>
+      </div>
+    </div>
+
+    <div class="cube-grid" id="cube-grid"></div>
+  </section>
+
+  <!-- ================= INFERENCE ================= -->
+  <section class="section" id="inference" aria-labelledby="inference-title">
+    <div class="section-head">
+      <div>
+        <p class="section-eyebrow">Guarded inference</p>
+        <h2 id="inference-title">A pipeline that refuses bad input</h2>
+      </div>
+      <p class="section-note">
+        Every run below calls the repository’s real guard code. The demo model is fitted on
+        generated spectra so the interface can be tested before a real cohort exists.
+      </p>
+    </div>
+
+    <div class="notice notice-warn" role="note">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6 21 19H3z"/><path d="M12 9.4v4.1"/><circle cx="12" cy="16.4" r=".9" fill="currentColor" stroke="none"/></svg>
+      <div>
+        <strong>Synthetic fixture.</strong>
+        <span id="synthetic-banner">The demo bundle is a logistic regression fitted on generated spectra. No biological result is produced or implied.</span>
+      </div>
+    </div>
+
+    <div class="inference-grid">
+      <article class="card scenario-card">
+        <header class="card-head">
+          <h3>Choose a request</h3>
+          <span class="tag tag-neutral">real guard code</span>
+        </header>
+        <div class="scenario-list" id="scenario-list" role="group" aria-label="Inference scenario"></div>
+        <button class="btn btn-primary btn-block" id="run-demo" type="button">
+          <span class="btn-label">Run guarded inference</span>
+          <span class="spinner" aria-hidden="true"></span>
+        </button>
+        <p class="hint">Demo data: 24 synthetic pots, single date 20210401, 24 bands.</p>
+      </article>
+
+      <article class="card result-card" id="result-card">
+        <header class="card-head">
+          <h3>Result</h3>
+          <span class="tag tag-neutral" id="result-source">awaiting run</span>
+        </header>
+        <div id="result-body" class="result-body">
+          <div class="result-placeholder">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17V7M8 17V9M12 17v-5M16 17V6M20 17v-8"/></svg>
+            <p>Run a scenario to watch the contract accept or reject the table.</p>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <div class="inference-lower">
+      <article class="card contract-card">
+        <header class="card-head">
+          <h3>Input contract</h3>
+          <span class="tag tag-neutral">scripts/predict.py</span>
+        </header>
+        <ul class="contract-list" id="contract-list"></ul>
+      </article>
+
+      <article class="card upload-card">
+        <header class="card-head">
+          <h3>Bring your own bundle</h3>
+          <span class="tag tag-warn">trusted files only</span>
+        </header>
+        <form id="upload-form" class="upload-form">
+          <div class="dropzones">
+            <label class="dropzone" id="drop-csv">
+              <input type="file" name="csv" id="file-csv" accept=".csv" required />
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>
+              <span class="dz-title">Pot-level spectral CSV</span>
+              <span class="dz-meta">one row per pot · single date</span>
+              <span class="dz-file" data-file-for="file-csv">no file selected</span>
+            </label>
+            <label class="dropzone" id="drop-model">
+              <input type="file" name="model" id="file-model" accept=".joblib" required />
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 20 8v8l-8 4.5L4 16V8z"/><path d="M12 3.5V12M20 8l-8 4M4 8l8 4v8.5"/></svg>
+              <span class="dz-title">Model bundle (.joblib)</span>
+              <span class="dz-meta">joblib deserialisation executes code</span>
+              <span class="dz-file" data-file-for="file-model">no file selected</span>
+            </label>
+          </div>
+          <label class="field">
+            <span>Acquisition-date column</span>
+            <input type="text" id="date-column" value="date_folder_yyyymmdd_candidate" spellcheck="false" />
+          </label>
+          <button class="btn btn-ghost btn-block" type="submit" id="run-upload">
+            <span class="btn-label">Validate and predict</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+        </form>
+        <p class="hint" id="upload-status" role="status"></p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= ROADMAP ================= -->
+  <section class="section" id="roadmap" aria-labelledby="roadmap-title">
+    <div class="section-head">
+      <div>
+        <p class="section-eyebrow">Build history</p>
+        <h2 id="roadmap-title">Twenty-one days shipped, one gate at a time</h2>
+      </div>
+      <p class="section-note">
+        Every milestone links to its research note. A milestone being complete never implies that
+        the science behind it is settled.
+      </p>
+    </div>
+    <div class="roadmap" id="roadmap"></div>
+  </section>
+
+  <!-- ================= DOCS ================= -->
+  <section class="section" id="docs" aria-labelledby="docs-title">
+    <div class="section-head">
+      <div>
+        <p class="section-eyebrow">Research notes</p>
+        <h2 id="docs-title">Read the reasoning, not just the result</h2>
+      </div>
+      <p class="section-note">
+        All project documentation, rendered in place. Links are stable: <code>#docs/day21_cross_date_roi_validation</code>.
+      </p>
+    </div>
+
+    <div class="docs-layout">
+      <aside class="docs-sidebar">
+        <label class="search search-slim">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.6"/><path d="m16 16 4.4 4.4"/></svg>
+          <span class="sr-only">Search research notes</span>
+          <input type="search" id="docs-search" placeholder="Search 33 notes…" autocomplete="off" />
+        </label>
+        <ul class="docs-list" id="docs-list"></ul>
+      </aside>
+      <article class="doc-reader" id="doc-reader" aria-live="polite">
+        <p class="result-placeholder">Select a note.</p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer-grid">
+    <div>
+      <h3>Scientific boundaries</h3>
+      <ul class="boundary-list" id="boundary-list"></ul>
+    </div>
+    <div>
+      <h3>Provenance</h3>
+      <dl class="footer-dl" id="footer-provenance"></dl>
+    </div>
+    <div>
+      <h3>This console</h3>
+      <p class="footer-note">
+        A presentation layer over the TerraSpectra repository. Status is derived at request time
+        from configuration, research notes and recorded CI runs — there is no separate database.
+      </p>
+      <p class="footer-note" id="build-meta">Loading build metadata…</p>
+    </div>
+  </div>
+  <div class="footer-base">
+    <span>TerraSpectra · hyperspectral crop disease research scaffold</span>
+    <span>No real-data accuracy, detection or forecast metric is claimed.</span>
+  </div>
+</footer>
+
+<dialog class="help" id="help">
+  <div class="help-head">
+    <h2>Shortcuts &amp; legend</h2>
+    <button class="icon-btn" id="help-close" type="button" aria-label="Close help">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="help-body">
+    <section>
+      <h3>Keyboard</h3>
+      <dl class="shortcuts">
+        <div><dt><kbd>1</kbd>–<kbd>8</kbd></dt><dd>Jump to a section</dd></div>
+        <div><dt><kbd>/</kbd></dt><dd>Focus the search of the current section</dd></div>
+        <div><dt><kbd>t</kbd></dt><dd>Toggle light / dark theme</dd></div>
+        <div><dt><kbd>?</kbd></dt><dd>Open this panel</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Close panels and dialogs</dd></div>
+      </dl>
+    </section>
+    <section>
+      <h3>Evidence status</h3>
+      <ul class="legend legend-vertical">
+        <li><span class="dot dot-verified"></span><div><strong>Verified</strong><p>Reproduced and recorded in this repository or a CI run.</p></div></li>
+        <li><span class="dot dot-open"></span><div><strong>Open</strong><p>Plausible candidate or partial evidence; not a decision.</p></div></li>
+        <li><span class="dot dot-blocked"></span><div><strong>Blocked</strong><p>Cannot proceed until another gate closes. No claim is made.</p></div></li>
+      </ul>
+    </section>
+  </div>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<button class="to-top" id="to-top" type="button" aria-label="Back to top" title="Back to top">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6"/></svg>
+</button>
+
+<script src="/app.js" type="module"></script>
+</body>
+</html>
