@@ -26,6 +26,12 @@ st.info(
     "This demo performs date-specific classification using an existing fitted model. "
     "It is not a disease forecast, field diagnostic, or agronomic recommendation."
 )
+st.sidebar.caption(
+    "The full project interface — evidence ledger, dataset and calendar views, ROI "
+    "registration lab and research notes — is the hosted research console in `web/` "
+    "(`python -m uvicorn web.app:app`). This Streamlit page remains the minimal "
+    "inference smoke surface."
+)
 
 model_upload = st.file_uploader(
     "Trusted TerraSpectra model bundle (.joblib)", type=["joblib"], key="model_upload"

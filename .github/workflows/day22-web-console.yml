@@ -1,0 +1,67 @@
+name: Day 22 research console
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  console:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            web/requirements.txt
+      - name: Install core and console dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install -r web/requirements.txt
+      - name: Compile console and scripts
+        run: |
+          python -m compileall -q web scripts tests
+          node --check web/static/app.js
+      - name: Unit tests (console API and status sources)
+        run: |
+          python -m pytest -q web/tests tests/test_web_status_source.py
+      - name: Boot the console and check health
+        run: |
+          python -m uvicorn web.app:app --host 127.0.0.1 --port 8000 &
+          server_pid=$!
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/health > /tmp/health.json; then
+              break
+            fi
+            sleep 1
+          done
+          cat /tmp/health.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          health = json.loads(Path("/tmp/health.json").read_text())
+          assert health["status"] == "ok", health
+          assert health["service"] == "terraspectra-console", health
+          print("console health OK:", health["version"], health["commit"])
+          PY
+          curl -fsS http://127.0.0.1:8000/api/overview > /tmp/overview.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          overview = json.loads(Path("/tmp/overview.json").read_text())
+          assert overview["gate_summary"]["total"] == len(overview["gates"])
+          assert overview["timeline"]["count"] == 18
+          print("console overview OK:", overview["gate_summary"])
+          PY
+          kill "$server_pid"
