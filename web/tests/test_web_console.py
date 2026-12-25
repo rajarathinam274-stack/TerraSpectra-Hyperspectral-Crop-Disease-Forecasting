@@ -10,7 +10,13 @@ import sys
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+
+# The console extras are optional: core CI runs `pytest -q` without them and must
+# skip this module instead of failing collection.
+pytest.importorskip("fastapi", reason="install web/requirements.txt to run console tests")
+pytest.importorskip("httpx", reason="install web/requirements.txt to run console tests")
+
+from fastapi.testclient import TestClient  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:

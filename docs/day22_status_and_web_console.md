@@ -181,7 +181,12 @@ The Streamlit demo remains available at `demo/app.py`; it is unchanged and still
   the real guard), and prediction-export download behaviour.
 - A dedicated workflow (`.github/workflows/day22-web-console.yml`) installs core and console
   requirements, compiles `web/`, runs the console tests and boots the server for a health check.
-- The core suite (`tests/`) is unchanged and remains green.
+- The core suite (`tests/`) is unchanged and remains green: 150 tests under
+  `pytest.ini` (`testpaths = tests demo`).
+- Minimal-dependency workflows (Day 15, 17, 21) run `pytest -q` without the console extras.
+  `pytest.ini` keeps the optional suite out of that run, and `web/tests/test_web_console.py`
+  additionally skips itself when FastAPI/httpx are genuinely absent, so a missing extra can
+  never turn into a collection error.
 
 ## 5. Limitations and non-claims
 
